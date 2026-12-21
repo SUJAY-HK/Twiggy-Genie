@@ -1,11 +1,17 @@
 import express from 'express'
 import { z } from 'zod'
+import { createAuthRouter } from './auth/routes.ts'
 import { openDatabase } from './db/database.ts'
 import type { Database } from './db/database.ts'
 
 export function createApp(db: Database) {
   const app = express()
   app.disable('x-powered-by')
+  if (process.env.TRUST_PROXY_HOPS !== undefined) {
+    app.set('trust proxy', z.coerce.number().int().nonnegative().parse(process.env.TRUST_PROXY_HOPS))
+  }
+
+  app.use('/api', createAuthRouter(db))
 
   app.get('/health', async (_request, response) => {
     try {
