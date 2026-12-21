@@ -27,7 +27,7 @@ export function normalizeAllergens(labels: string[]): string[] {
   }))]
 }
 
-const budget = z.number().min(0).max(21_474_836.47).refine(
+export const rupeesSchema = z.number().min(0).max(21_474_836.47).refine(
   (value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000_001,
   { message: 'Enter a budget in rupees with at most two decimal places.' },
 )
@@ -40,11 +40,14 @@ const address = z.strictObject({
   }).optional(),
 })
 
+export const dietSchema = z.enum(['veg', 'jain', 'eggetarian', 'nonveg'])
+export const allergensSchema = z.array(z.string().trim().min(1).max(80)).max(50).transform(normalizeAllergens)
+
 const profileFields = {
-  diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']),
-  allergens: z.array(z.string().trim().min(1).max(80)).max(50).transform(normalizeAllergens),
+  diet: dietSchema,
+  allergens: allergensSchema,
   city,
-  budget,
+  budget: rupeesSchema,
 }
 
 export const evalProfileSchema = z.strictObject(profileFields)

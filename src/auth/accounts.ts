@@ -116,14 +116,17 @@ export async function revokeSession(db: Database, token: string | undefined): Pr
   await db.query("DELETE FROM auth_tokens WHERE token_digest = $1 AND kind = 'session'", [tokenDigest(token)])
 }
 
+export async function loadProfileForUpdate(connection: SqlConnection, userId: string): Promise<UserProfile | null> {
+  const { rows: [row] } = await connection.query<UserRow>(`
+    SELECT ${userColumns} FROM users WHERE id = $1 FOR UPDATE
+  `, [userId])
+  return row ? publicUser(row).profile : null
+}
+
 export async function updateUserProfile(db: Database, userId: string, patch: ProfilePatch) {
   return db.transaction(async (tx) => {
-    const { rows: [row] } = await tx.query<UserRow>(`
-      SELECT ${userColumns} FROM users WHERE id = $1 FOR UPDATE
-    `, [userId])
-    if (!row) return null
-
-    const current = publicUser(row).profile
+    const current = await loadProfileForUpdate(tx, userId)
+    if (!current) return null
     const fallbackAddress = patch.city && patch.city !== current.city ? null : current.address
     const next = {
       ...current,

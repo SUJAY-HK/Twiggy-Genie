@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { once } from 'node:events'
 import { test } from 'node:test'
-import type { TestContext } from 'node:test'
-import { openLocalDatabase } from '../src/db/database.ts'
-import { migrate } from '../src/db/migrate.ts'
-import { createApp } from '../src/server.ts'
+import { sendJson, startTestApp } from './http.ts'
 
 const profile = {
   diet: 'veg',
@@ -15,28 +11,6 @@ const profile = {
   address: { line: 'Indiranagar', coordinates: { lat: 12.97, lng: 77.64 } },
 }
 const password = 'test-only passphrase'
-
-async function startTestApp(t: TestContext) {
-  const db = await openLocalDatabase('memory://')
-  t.after(() => db.close())
-  await migrate(db)
-  const server = createApp(db).listen(0, '127.0.0.1')
-  t.after(() => new Promise<void>((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve())
-  }))
-  await once(server, 'listening')
-  const address = server.address()
-  assert.ok(address && typeof address !== 'string')
-  return { db, url: `http://127.0.0.1:${address.port}/api` }
-}
-
-function sendJson(url: string, method: 'POST' | 'PATCH', body: object, headers: Record<string, string> = {}) {
-  return fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  })
-}
 
 function readCookie(response: Response): string {
   const header = response.headers.get('set-cookie')

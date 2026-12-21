@@ -1,8 +1,10 @@
 import express from 'express'
 import { z } from 'zod'
 import { createAuthRouter } from './auth/routes.ts'
+import { createCommerceRouter } from './commerce/routes.ts'
 import { openDatabase } from './db/database.ts'
 import type { Database } from './db/database.ts'
+import { handleApiError } from './http/errors.ts'
 
 export function createApp(db: Database) {
   const app = express()
@@ -12,6 +14,7 @@ export function createApp(db: Database) {
   }
 
   app.use('/api', createAuthRouter(db))
+  app.use('/api', createCommerceRouter(db))
 
   app.get('/health', async (_request, response) => {
     try {
@@ -29,6 +32,7 @@ export function createApp(db: Database) {
     response.status(503).json({ status: 'unavailable' })
   })
 
+  app.use(handleApiError)
   return app
 }
 
