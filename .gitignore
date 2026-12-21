@@ -1,0 +1,6 @@
+node_modules/
+.local-db/
+.env
+.env.*
+!.env.example
+*twiggy_genie_v1.zip
