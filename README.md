@@ -15,6 +15,8 @@ npm run dev
 
 Open [the readiness endpoint](http://localhost:3000/health). It returns HTTP 200 with `{"status":"ok"}` when the database can serve the catalogue.
 
+For the Genie browser app, run `npm run web:build` and open [Twiggy Genie](http://localhost:3000). During frontend development, run `npm run web:dev` in a second terminal and open the Vite URL it prints. Vite proxies API requests to the local Express server.
+
 Local development uses an embedded PostgreSQL database stored in `.local-db/`. Stop the local server before running database commands against that directory. For a PostgreSQL server, set `DATABASE_URL` before migrating, seeding, and starting the API. Production requires `DATABASE_URL`.
 
 The importer reads the JSON entries directly from the ZIP, preserves the organizer's IDs, and upserts both tables in a single transaction. A fresh seed should report 120 restaurants and 3,000 dishes. The ZIP includes spice level 0, so the importer accepts levels 0 through 5.
@@ -86,7 +88,7 @@ ETA is the longest dish prep time in an order plus straight-line travel at 20 km
 
 Create a [Render Blueprint](https://render.com/deploy?repo=https://github.com/SUJAY-HK/Twiggy-Genie) from the public repository. [render.yaml](render.yaml) defines the web service and its private PostgreSQL connection. The build downloads the organizer's ZIP and startup runs migrations and seeds the catalogue. Check `/health`, then point Inspector at `/mcp` on the assigned HTTPS origin.
 
-The blueprint uses Render's free plans. The web service can sleep when idle, and free PostgreSQL expires after 30 days. [Render free-plan limits](https://render.com/docs/free)
+The build also bundles Genie. The same HTTPS service serves the browser app at `/` and the MCP API at `/mcp`. The blueprint uses Render's free plans. The web service can sleep when idle, and free PostgreSQL expires after 30 days. [Render free-plan limits](https://render.com/docs/free)
 
 ## Genie chat API
 
