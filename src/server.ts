@@ -4,6 +4,7 @@ import { createAuthRouter } from './auth/routes.ts'
 import { createCommerceRouter } from './commerce/routes.ts'
 import { openDatabase } from './db/database.ts'
 import type { Database } from './db/database.ts'
+import { createGenieRouter } from './genie/routes.ts'
 import { handleApiError } from './http/errors.ts'
 import { createMcpRouter } from './mcp/routes.ts'
 
@@ -16,6 +17,7 @@ export function createApp(db: Database) {
 
   app.use('/api', createAuthRouter(db))
   app.use('/api', createCommerceRouter(db))
+  app.use('/api', createGenieRouter(db))
   app.use('/mcp', createMcpRouter(db))
 
   app.get('/health', async (_request, response) => {

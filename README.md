@@ -88,6 +88,12 @@ Create a [Render Blueprint](https://render.com/deploy?repo=https://github.com/SU
 
 The blueprint uses Render's free plans. The web service can sleep when idle, and free PostgreSQL expires after 30 days. [Render free-plan limits](https://render.com/docs/free)
 
+## Genie chat API
+
+`GET /api/genie` restores the user's conversation, cart, pending preview, and most recent Genie order. `POST /api/genie/chat` takes `{ "message": "..." }` and streams NDJSON events for actual MCP calls, cart changes, previews, and replies. Each turn uses a per-user MCP credential. Confirmation IDs stay on the server. Replying after a fresh preview advances the approval flow, with separate prompts when the total exceeds the saved budget or ₹2,000.
+
+Genie runs with a local interpreter by default. To enable Gemini intent recognition, set `GOOGLE_GENERATIVE_AI_API_KEY` in your server environment. `GENIE_MODEL` can override `gemini-2.5-flash-lite`. This optional integration sends the latest message, recent chat, and relevant shopping profile and cart details to Google. Account credentials, bearer tokens, and saved delivery addresses stay on the server. Genie falls back to local interpretation if the provider is unavailable.
+
 ## Verify
 
 ```sh
