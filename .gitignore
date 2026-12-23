@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .local-db/
+# Local secrets. Use the tracked .env.example as the template.
 .env
 .env.*
 !.env.example
