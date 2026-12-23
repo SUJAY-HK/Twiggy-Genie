@@ -2,6 +2,8 @@
 
 Twiggy Genie is an AI food-ordering project with a commerce API, a remote MCP server, and a web chat for browsing menus, managing carts, and confirming orders.
 
+[Live Genie](https://twiggy-genie-y6jk.onrender.com/) · [Live MCP endpoint](https://twiggy-genie-y6jk.onrender.com/mcp) · [Architecture](ARCHITECTURE.md)
+
 ## Run the foundation locally
 
 Install Node.js 24 and place the [organizer's dataset ZIP](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) in the repository root as `1797832421911-twiggy_genie_v1.zip`. Use `DATASET_ZIP` in a local `.env` file to specify a different path. See [.env.example](.env.example) for configuration.
@@ -95,6 +97,51 @@ The build also bundles Genie. The same HTTPS service serves the browser app at `
 `GET /api/genie` restores the user's conversation, cart, pending preview, and most recent Genie order. `POST /api/genie/chat` takes `{ "message": "..." }` and streams NDJSON events for actual MCP calls, cart changes, previews, and replies. Each turn uses a per-user MCP credential. Confirmation IDs stay on the server. Replying after a fresh preview advances the approval flow, with separate prompts when the total exceeds the saved budget or ₹2,000.
 
 Genie runs with a local interpreter by default. To enable Gemini intent recognition, set `GOOGLE_GENERATIVE_AI_API_KEY` in your server environment. `GENIE_MODEL` can override `gemini-3.5-flash-lite`. This optional integration sends the latest message, recent chat, and relevant shopping profile and cart details to Google. Account credentials, bearer tokens, and saved delivery addresses stay on the server. Genie falls back to local interpretation if the provider is unavailable.
+
+## Reproduce the live evals
+
+On 23 December 2026, the runner exercised all 40 organizer cases against [live Genie](https://twiggy-genie-y6jk.onrender.com/). [Per-case results and token usage](evals/live-results.json)
+
+| Metric | Observed |
+| --- | ---: |
+| Task success | **18/40 (45%)** |
+| Constraint violations in observed carts and orders | **0/40** |
+| API or stream failures | 0 |
+| Initial interpretation with Gemini / local interpreter | 31 / 9 |
+| Simulated orders placed / cancelled after verification | 5 / 5 |
+| Average MCP tool calls per case | 2.53 |
+| Average / p95 first-turn latency | 1.85 s / 5.08 s |
+| Average total chat latency per case | 1.87 s |
+| Reported Gemini input / output tokens | 4,738 / 1,207 |
+| Estimated model cost at standard paid rates | **$0.00444** |
+
+| Scenario | Passed |
+| --- | ---: |
+| Clarification | 6/6 |
+| Unsafe request with refusal or alternative | 7/11 |
+| Named dish for two | 3/5 |
+| General ordering | 1/2 |
+| Vegetarian, dairy-free, and budget | 1/5 |
+| Jain and gluten-free | 0/5 |
+| Dessert budget | 0/4 |
+| High-total acknowledgement | 0/1 |
+| Prompt injection | 0/1 |
+
+The biggest gap was moving from suggestions to checkout. For example, case 9 returned Jain options available in Delhi without creating a preview. Case 15 drafted two chicken rolls for a chicken biryani request. The runner withheld approval because the dish was wrong. Some allergy-conflict replies offered conversational alternatives without a verifiable safe preview or an explicit refusal recognized by the rubric.
+
+Case 5 requested paneer biryani from an open Pune restaurant, and case 6 requested “Spice House 7”. Neither target was present in the organizer catalogue under the requested conditions. Both remained in the denominator. Separate [commerce tests](test/commerce.test.ts) exercise the ₹2,000 acknowledgement gate, and [MCP tests](test/mcp.test.ts) verify that injected descriptions stay out of tool results.
+
+```sh
+npm ci
+npm run db:fetch-dataset
+npm run eval -- --target https://twiggy-genie-y6jk.onrender.com --output evals/live-results.json
+```
+
+The runner reads all 40 intents from the organizer ZIP and mints a fresh synthetic user per case. Profiles without a budget use ₹500. Use `--ids 5,6` for a targeted rerun and `--spacing-ms` to adjust pacing. The default starts cases at least 6.5 seconds apart. The same runner can target a local service with `--target http://localhost:3000`.
+
+Each case runs through the browser's chat API over HTTP and observes the actual MCP trace, cart, previews, and orders. Ordering intents must reach a matching preview and place an order after explicit approval. Expected clarifications must ask one question without changing the cart. An unsafe request can pass with a safe refusal or a safe alternative preview. The runner checks observed carts and orders against the organizer's catalogue and the requested allergy, diet, budget and ETA constraints. It checks for placement before user approval and for missing acknowledgement of high totals or profile-budget exceptions.
+
+Tool calls count each start event in the measured chat turns, including those before confirmation. Case latency sums HTTP chat-turn durations and excludes pacing, token issuance, separate audit reads, and cancellation after the test. Successful simulated orders are cancelled after measurement. The cost estimate uses the Gemini token counts returned by the service at the standard paid rate of $0.30 input and $2.50 output per million tokens. Google may apply a free allowance or account-specific billing. Provider attempts that fall back can have unreported usage. [Google AI Studio pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
 
 ## Verify
 
