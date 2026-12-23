@@ -5,7 +5,9 @@ import type { ProfilePatch, UserProfile } from './profile.ts'
 
 export const sessionTtlSeconds = 7 * 24 * 60 * 60
 const evalTtlSeconds = 24 * 60 * 60
-type TokenKind = 'session' | 'eval'
+const mcpTtlSeconds = 24 * 60 * 60
+type TokenKind = 'session' | 'eval' | 'mcp'
+const tokenTtl: Record<TokenKind, number> = { session: sessionTtlSeconds, eval: evalTtlSeconds, mcp: mcpTtlSeconds }
 
 const userColumns = 'id, email, diet, allergens, city, budget_paise, address'
 type UserRow = {
@@ -67,11 +69,10 @@ function isValidTokenFormat(token: string | undefined): token is string {
 
 async function issueToken(connection: SqlConnection, userId: string, kind: TokenKind): Promise<string> {
   const token = randomBytes(32).toString('base64url')
-  const ttl = kind === 'session' ? sessionTtlSeconds : evalTtlSeconds
   await connection.query(`
     INSERT INTO auth_tokens (token_digest, user_id, kind, expires_at)
     VALUES ($1, $2, $3, now() + ($4::integer * interval '1 second'))
-  `, [tokenDigest(token), userId, kind, ttl])
+  `, [tokenDigest(token), userId, kind, tokenTtl[kind]])
   return token
 }
 
@@ -101,14 +102,26 @@ export async function mintEvalToken(db: Database, profile: Omit<UserProfile, 'ad
   })
 }
 
-export async function findUserByToken(db: Database, token: string | undefined, kind: TokenKind) {
+export async function mintMcpToken(db: Database, userId: string) {
+  return { token: await issueToken(db, userId, 'mcp'), expiresIn: mcpTtlSeconds }
+}
+
+async function findUserByTokenKinds(db: Database, token: string | undefined, kinds: TokenKind[]) {
   if (!isValidTokenFormat(token)) return null
   const { rows: [row] } = await db.query<UserRow>(`
     SELECT ${userColumns}
     FROM auth_tokens JOIN users ON users.id = auth_tokens.user_id
-    WHERE token_digest = $1 AND kind = $2 AND expires_at > now()
-  `, [tokenDigest(token), kind])
+    WHERE token_digest = $1 AND kind = ANY($2::text[]) AND expires_at > now()
+  `, [tokenDigest(token), kinds])
   return row ? publicUser(row) : null
+}
+
+export function findUserByToken(db: Database, token: string | undefined, kind: TokenKind) {
+  return findUserByTokenKinds(db, token, [kind])
+}
+
+export function findMcpUserByToken(db: Database, token: string | undefined) {
+  return findUserByTokenKinds(db, token, ['eval', 'mcp'])
 }
 
 export async function revokeSession(db: Database, token: string | undefined): Promise<void> {

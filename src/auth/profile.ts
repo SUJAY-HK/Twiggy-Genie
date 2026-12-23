@@ -32,7 +32,7 @@ export const rupeesSchema = z.number().min(0).max(21_474_836.47).refine(
   { message: 'Enter a budget in rupees with at most two decimal places.' },
 )
 
-const address = z.strictObject({
+export const addressSchema = z.strictObject({
   line: z.string().trim().min(1).max(300),
   coordinates: z.strictObject({
     lat: z.number().min(-90).max(90),
@@ -53,7 +53,7 @@ const profileFields = {
 export const evalProfileSchema = z.strictObject(profileFields)
 export const signupProfileSchema = z.strictObject({
   ...profileFields,
-  address: address.nullable().optional(),
+  address: addressSchema.nullable().optional(),
 })
 export const profilePatchSchema = signupProfileSchema.partial().refine(
   (value) => Object.keys(value).length > 0,
@@ -61,7 +61,7 @@ export const profilePatchSchema = signupProfileSchema.partial().refine(
 )
 
 export type UserProfile = z.infer<typeof evalProfileSchema> & {
-  address: z.infer<typeof address> | null
+  address: z.infer<typeof addressSchema> | null
 }
 
 export type ProfilePatch = z.infer<typeof profilePatchSchema>

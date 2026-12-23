@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import type { Database } from '../db/database.ts'
 import { HttpError } from '../http/errors.ts'
-import { findUserByToken, login, mintEvalToken, register, revokeSession, sessionTtlSeconds, updateUserProfile } from './accounts.ts'
+import { findUserByToken, login, mintEvalToken, mintMcpToken, register, revokeSession, sessionTtlSeconds, updateUserProfile } from './accounts.ts'
 import { evalProfileSchema, profilePatchSchema, signupProfileSchema } from './profile.ts'
 import { authenticateRequest, cookieToken, sessionCookie } from './request.ts'
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254))
@@ -64,6 +64,12 @@ export function createAuthRouter(db: Database) {
   router.post('/auth/logout', async (request, response) => {
     await revokeSession(db, cookieToken(request))
     response.clearCookie(sessionCookie, cookieOptions).status(204).end()
+  })
+
+  router.post('/auth/mcp-token', accountLimit, async (request, response) => {
+    const user = await findUserByToken(db, cookieToken(request), 'session')
+    if (!user) throw unauthorized()
+    response.json(await mintMcpToken(db, user.id))
   })
 
   router.get('/profile', async (request, response) => {

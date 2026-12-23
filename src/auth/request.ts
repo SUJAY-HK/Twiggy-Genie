@@ -9,8 +9,12 @@ export function cookieToken(request: Request): string | undefined {
   return parseCookies(request.get('cookie') ?? '')[sessionCookie]
 }
 
+export function bearerToken(authorization: string | undefined): string | undefined {
+  return /^Bearer +([^\s]+)$/i.exec(authorization ?? '')?.[1]
+}
+
 export function authenticateRequest(db: Database, request: Request) {
   const authorization = request.get('authorization')
   if (authorization === undefined) return findUserByToken(db, cookieToken(request), 'session')
-  return findUserByToken(db, /^Bearer ([^\s]+)$/i.exec(authorization)?.[1], 'eval')
+  return findUserByToken(db, bearerToken(authorization), 'eval')
 }

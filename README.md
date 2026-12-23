@@ -28,6 +28,7 @@ Run `npm run db:migrate` before starting the updated server. The account API use
 | `POST /api/auth/signup` | Send `email`, `password`, and `profile`. Returns HTTP 201 with `{ "user": ... }` and sets the session cookie. |
 | `POST /api/auth/login` | Send `email` and `password`. Returns the same user shape and a fresh session cookie. |
 | `POST /api/auth/logout` | Send the session cookie. Revokes that session and returns HTTP 204. |
+| `POST /api/auth/mcp-token` | Send the session cookie to issue a 24-hour MCP bearer token for that account. Returns `{ "token": "...", "expiresIn": 86400 }`. |
 | `GET /api/profile` | Send the session cookie or an eval bearer token. Returns `{ "user": { "id": ..., "email": ..., "profile": ... } }`. |
 | `PATCH /api/profile` | Send the session cookie and the profile fields to update. Returns the updated user. |
 
@@ -38,12 +39,25 @@ Browser sessions last seven days and use an HTTP-only cookie with `SameSite=Lax`
 ## Get a grader token
 
 ```powershell
+$baseUrl = 'http://localhost:3000'
 $profile = @{ diet = 'veg'; allergens = @('peanut'); city = 'Bengaluru'; budget = 500 } | ConvertTo-Json
-$eval = Invoke-RestMethod -Uri http://localhost:3000/api/eval/token -Method Post -ContentType 'application/json' -Body $profile
-Invoke-RestMethod -Uri http://localhost:3000/api/profile -Headers @{ Authorization = "Bearer $($eval.token)" }
+$eval = Invoke-RestMethod -Uri "$baseUrl/api/eval/token" -Method Post -ContentType 'application/json' -Body $profile
 ```
 
-`POST /api/eval/token` returns `{ "token": "..." }` and creates a fresh eval user each time. The token lasts 24 hours. The profile request above verifies the same bearer credential that the planned `/mcp` endpoint will consume.
+`POST /api/eval/token` returns `{ "token": "..." }` and creates a fresh eval user each time. The token lasts 24 hours. Send it as `Authorization: Bearer <token>` to `/mcp`. Account holders can use their own token from `POST /api/auth/mcp-token`.
+
+## Connect an MCP client
+
+Use `$baseUrl/mcp` with Streamable HTTP and the bearer header. For a deployed instance, set `$baseUrl` to its HTTPS origin. A bearer token is required on each request. The endpoint uses stateless HTTP with JSON responses.
+
+```powershell
+$mcp = "$baseUrl/mcp"
+$auth = "Authorization: Bearer $($eval.token)"
+npx --yes @modelcontextprotocol/inspector --cli $mcp --transport http --header $auth --method tools/list --strict
+npx --yes @modelcontextprotocol/inspector --cli $mcp --transport http --header $auth --method tools/call --tool-name get_menu --tool-arg restaurantId=R001
+```
+
+The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. Successful calls return typed structured output. Tool errors return a JSON error object in the MCP text content. Preview the current cart, show it to the user, and send its `confirmationId` only after approval. [MCP Inspector CLI reference](https://modelcontextprotocol.io/docs/tools/inspector/cli)
 
 ## Commerce API
 
@@ -67,6 +81,12 @@ The saved budget applies to search and cart additions by default. Use `allowAbov
 The five-minute confirmation is scoped to the owner and cart revision. Placement rechecks the latest diet, allergens, restaurant status, prices, and quote. Catalogue descriptions are never included in commerce responses.
 
 ETA is the longest dish prep time in an order plus straight-line travel at 20 km/h rounded up to a minute. The calculation uses saved coordinates or the mean of restaurant coordinates in the profile city. The order simulator uses persisted timestamps and advances to `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, and `DELIVERED` after 8, 20, 40, and 65 seconds, respectively.
+
+## Deploy on Render
+
+Create a [Render Blueprint](https://render.com/deploy?repo=https://github.com/SUJAY-HK/Twiggy-Genie) from the public repository. [render.yaml](render.yaml) defines the web service and its private PostgreSQL connection. The build downloads the organizer's ZIP and startup runs migrations and seeds the catalogue. Check `/health`, then point Inspector at `/mcp` on the assigned HTTPS origin.
+
+The blueprint uses Render's free plans. The web service can sleep when idle, and free PostgreSQL expires after 30 days. [Render free-plan limits](https://render.com/docs/free)
 
 ## Verify
 
