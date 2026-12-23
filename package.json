@@ -15,6 +15,7 @@
     "db:migrate": "node --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env src/catalog/seed.ts",
     "check": "tsc --noEmit",
+    "eval": "node scripts/eval.ts",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
