@@ -35,7 +35,7 @@ export function createMcpServer(db: Database, user: { id: string, profile: UserP
 
   server.registerTool('search_restaurants', {
     title: 'Search restaurants and dishes',
-    description: 'Find open restaurants in the user’s city and matching dishes. Apply relevant cuisine, diet, excluded allergens, spice, price and ETA filters. Send price limits in rupees. Results report amounts in paise. Use allowAboveBudget only when evaluating a higher quote the user requested.',
+    description: 'Find open restaurants in the user’s city and matching dishes. Use dishQuery and restaurantQuery for separate name matching, or category for dessert. Apply diet, allergen, price and ETA filters. Send price limits in rupees. Results report amounts in paise. Use allowAboveBudget only when evaluating a higher quote the user requested.',
     inputSchema: searchSchema,
     outputSchema: searchOutput,
     annotations: { readOnlyHint: true },

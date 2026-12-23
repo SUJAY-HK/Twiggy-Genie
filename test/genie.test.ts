@@ -87,3 +87,43 @@ test('Genie streams real MCP calls, edits the cart, and waits for every required
   assert.match((await chat('yes')).text, /order placed/i)
   assert.equal(await orderCount(), 2)
 })
+
+test('Genie quotes eligible meal and dessert requests and refuses named allergen conflicts', async (t) => {
+  const { db, url } = await startTestApp(t)
+  const shop = {
+    id: 'R001', name: 'Biryani Express', city: 'Bengaluru', cuisine: 'South Indian', description: '',
+    lat: 12.97, lng: 77.64, rating: 4.5, open_hours: '10:00-23:00', is_open: true, price_band: 2,
+  }
+  const dish = {
+    id: 'D0001', restaurant_id: 'R001', name: 'Chicken Kathi Roll', veg_type: 'nonveg' as const,
+    jain_friendly: false, spice_level: 3, allergens: [], price: 120, prep_minutes: 12, rating: 5,
+  }
+  await seedCatalogue(db, { restaurants: [shop], dishes: [
+    dish,
+    { ...dish, id: 'D0002', name: 'Fruit Custard', veg_type: 'veg', jain_friendly: true, allergens: ['dairy'], rating: 4.8 },
+    { ...dish, id: 'D0003', name: 'Millet Khichdi', veg_type: 'veg', jain_friendly: true, rating: 4.6 },
+    { ...dish, id: 'D0004', name: 'Egg Fried Rice', veg_type: 'egg', allergens: ['egg'] },
+  ] })
+  const profile = { diet: 'nonveg', allergens: ['egg'], city: 'Bengaluru', budget: 500 }
+  async function chat(message: string) {
+    const response = await sendJson(`${url}/eval/token`, 'POST', profile)
+    assert.equal(response.status, 200)
+    const { token } = await response.json()
+    const turn = await sendJson(`${url}/genie/chat`, 'POST', { message }, { Authorization: `Bearer ${token}` })
+    assert.equal(turn.status, 200)
+    return (await turn.text()).trim().split('\n').map((line) => JSON.parse(line) as GenieEvent)
+  }
+  const broad = await chat('a vegetarian dinner without dairy under 350')
+  assert.equal(broad.find((event) => event.type === 'preview')?.cart.items[0].dishId, 'D0003')
+  const dessert = await chat('a dessert under 150')
+  assert.equal(dessert.find((event) => event.type === 'preview')?.cart.items[0].dishId, 'D0002')
+  const wrongName = await chat('chicken biryani for two')
+  assert.ok(!wrongName.some((event) => event.type === 'preview'))
+  assert.match(wrongName.find((event) => event.type === 'text')?.delta ?? '', /couldn.t find/i)
+  const unsafe = await chat('egg fried rice please')
+  assert.ok(!unsafe.some((event) => event.type === 'tool' && event.name === 'add_to_cart'))
+  assert.match(unsafe.find((event) => event.type === 'text')?.delta ?? '', /contains an excluded allergen \(egg\)/i)
+  const options = await chat('show me Jain food under 400')
+  assert.ok(!options.some((event) => event.type === 'tool' && event.name === 'add_to_cart'))
+  assert.equal((await db.query('SELECT id FROM orders')).rows.length, 0)
+})

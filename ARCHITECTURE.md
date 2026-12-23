@@ -36,6 +36,8 @@ Accounts use scrypt password hashes and HTTP-only browser cookies. The server st
 
 Gemini extracts a structured shopping intent when configured. The interpreter falls back to local rules if the model is unavailable. The model sees the current message, recent conversation, relevant dietary and budget preferences, and cart item names and quantities. Saved addresses and credentials remain server-side. The turn handler decides which MCP calls to make from the interpreted intent and current cart. An ambiguous quantity edit asks which dish to change. A browse request returns options. A specific order request prepares a draft and preview.
 
+Clear meal requests preserve the ordering action through interpretation. Generic meal descriptors stay out of name filters, and explicit dish and restaurant names match against their own catalogue fields. Dessert requests use a category inferred from catalogue dish names. A named ingredient that conflicts with a saved or explicit allergy triggers a refusal before any cart mutation. The commerce service applies catalogue-based constraints during search, cart changes, preview, and placement.
+
 ```mermaid
 sequenceDiagram
     actor User

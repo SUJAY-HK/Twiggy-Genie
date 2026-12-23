@@ -16,6 +16,9 @@ export const constraintsSchema = z.strictObject(constraintFields)
 export const searchSchema = z.strictObject({
   ...constraintFields,
   query: z.string().trim().min(1).max(150).optional(),
+  dishQuery: z.string().trim().min(1).max(150).optional(),
+  restaurantQuery: z.string().trim().min(1).max(150).optional(),
+  category: z.literal('dessert').optional(),
   cuisine: z.string().trim().min(1).max(100).optional(),
   vegType: z.enum(['veg', 'egg', 'nonveg']).optional(),
   maxPrice: rupeesSchema.optional(),
