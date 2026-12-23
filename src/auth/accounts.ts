@@ -106,6 +106,10 @@ export async function mintMcpToken(db: Database, userId: string) {
   return { token: await issueToken(db, userId, 'mcp'), expiresIn: mcpTtlSeconds }
 }
 
+export async function revokeMcpToken(db: Database, token: string) {
+  await db.query("DELETE FROM auth_tokens WHERE token_digest = $1 AND kind = 'mcp'", [tokenDigest(token)])
+}
+
 async function findUserByTokenKinds(db: Database, token: string | undefined, kinds: TokenKind[]) {
   if (!isValidTokenFormat(token)) return null
   const { rows: [row] } = await db.query<UserRow>(`
