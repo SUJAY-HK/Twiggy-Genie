@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci --include=dev && npm run check && npm run db:fetch-dataset
+    buildCommand: npm ci --include=dev && npm run check && npm run web:build && npm run db:fetch-dataset
     startCommand: npm run db:migrate && npm run db:seed && npm start
     healthCheckPath: /health
     envVars:

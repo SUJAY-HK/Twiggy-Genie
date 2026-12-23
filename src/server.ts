@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { z } from 'zod'
 import { createAuthRouter } from './auth/routes.ts'
@@ -36,6 +37,7 @@ export function createApp(db: Database) {
     response.status(503).json({ status: 'unavailable' })
   })
 
+  app.use(express.static(fileURLToPath(new URL('../dist/web/', import.meta.url))))
   app.use(handleApiError)
   return app
 }
