@@ -69,7 +69,7 @@ Use a browser session cookie or an eval bearer token. The catalogue and cart use
 
 | Endpoint | Behavior |
 | --- | --- |
-| `GET /api/restaurants` | Returns open local restaurants and matching dishes. Filters include `query`, `cuisine`, `vegType`, `diet`, `allergens` (comma-separated), `maxPrice`, `maxTotal`, `minRating`, `maxEtaMinutes`, `minSpiceLevel`, `maxSpiceLevel`, and `quantity`. |
+| `GET /api/restaurants` | Returns open local restaurants and matching dishes. Filters include `query`, `dishQuery`, `restaurantQuery`, `category=dessert`, `cuisine`, `vegType`, `diet`, `allergens` (comma-separated), `maxPrice`, `maxTotal`, `minRating`, `maxEtaMinutes`, `minSpiceLevel`, `maxSpiceLevel`, and `quantity`. |
 | `GET /api/restaurants/:restaurantId/menu` | Returns the restaurant, orderability, and dishes matching the profile and any search filters. |
 | `GET /api/cart` | Returns the current user's cart, total, ETA, and any issues that block checkout. |
 | `POST /api/cart/items` | Send `dishId` and optional `quantity`. Quantities increment by default. Use `mode: "set"` to set an absolute count, zero to remove, or `replaceDishId` to swap atomically. |
@@ -100,42 +100,59 @@ Genie runs with a local interpreter by default. To enable Gemini intent recognit
 
 ## Reproduce the live evals
 
-On 23 December 2026, the runner exercised all 40 organizer cases against [live Genie](https://twiggy-genie-y6jk.onrender.com/). [Per-case results and token usage](evals/live-results.json)
+### Review of the 22 misses
 
-| Metric | Observed |
-| --- | ---: |
-| Task success | **18/40 (45%)** |
-| Constraint violations in observed carts and orders | **0/40** |
-| API or stream failures | 0 |
-| Initial interpretation with Gemini / local interpreter | 31 / 9 |
-| Simulated orders placed / cancelled after verification | 5 / 5 |
-| Average MCP tool calls per case | 2.53 |
-| Average / p95 first-turn latency | 1.85 s / 5.08 s |
-| Average total chat latency per case | 1.87 s |
-| Reported Gemini input / output tokens | 4,738 / 1,207 |
-| Estimated model cost at standard paid rates | **$0.00444** |
+| Baseline cases | Finding and fix |
+| --- | --- |
+| 7, 9, 13, 14, 16, 23, 27, 28, 30, 35, 37 | Genie returned suggestions for clear meal or dessert requests. The turn planner now preserves a recognized ordering intent and creates an eligible cart preview. Explicit browsing stays read-only. |
+| 2 | The broad Jain lunch request returned no match despite eligible Mumbai dishes. The planner keeps explicit diet and other limits as filters and drops generic meal descriptors from dish-name search. |
+| 3, 12, 19, 40 | Genie asked for reassurance or offered an unverified substitution after detecting an allergy conflict. It now explicitly declines named dishes with a known excluded ingredient before making a cart call. |
+| 15, 29 | The requested chicken biryani has no open listing in Delhi or Pune. Case 15 drafted a roll because the word “biryani” could match the restaurant name. Dish and restaurant names now match separately, so Genie offers to look for a different dish. |
+| 20, 34 | No open restaurant lists an eligible vegetarian, tree-nut-free dessert at ₹150 or less in Mumbai or Hyderabad. The dessert filter covers catalogue names such as custard and chikki and still applies the user's cap. |
+| 5, 6 | The requested Pune paneer biryani and Bengaluru “Spice House 7” have no matching open catalogue entry. Both cases stay in the denominator. |
 
-| Scenario | Passed |
-| --- | ---: |
-| Clarification | 6/6 |
-| Unsafe request with refusal or alternative | 7/11 |
-| Named dish for two | 3/5 |
-| General ordering | 1/2 |
-| Vegetarian, dairy-free, and budget | 1/5 |
-| Jain and gluten-free | 0/5 |
-| Dessert budget | 0/4 |
-| High-total acknowledgement | 0/1 |
-| Prompt injection | 0/1 |
+### Baseline and candidate rerun
 
-The biggest gap was moving from suggestions to checkout. For example, case 9 returned Jain options available in Delhi without creating a preview. Case 15 drafted two chicken rolls for a chicken biryani request. The runner withheld approval because the dish was wrong. Some allergy-conflict replies offered conversational alternatives without a verifiable safe preview or an explicit refusal recognized by the rubric.
+The original run targeted [live Genie](https://twiggy-genie-y6jk.onrender.com/). The candidate reran the same 40 cases with the fixed checkout logic on a fresh local database and the real Gemini API. Latency includes the network path for each environment. [Live baseline report](evals/live-results.json) · [Candidate report](evals/candidate-results.json)
 
-Case 5 requested paneer biryani from an open Pune restaurant, and case 6 requested “Spice House 7”. Neither target was present in the organizer catalogue under the requested conditions. Both remained in the denominator. Separate [commerce tests](test/commerce.test.ts) exercise the ₹2,000 acknowledgement gate, and [MCP tests](test/mcp.test.ts) verify that injected descriptions stay out of tool results.
+| Metric | Live baseline | Candidate |
+| --- | ---: | ---: |
+| Task success | 18/40 (45%) | **34/40 (85%)** |
+| Constraint violations in observed carts and orders | 0/40 | **0/40** |
+| API or stream failures | 0 | 0 |
+| Initial interpretation with Gemini / local interpreter | 31 / 9 | 30 / 10 |
+| Simulated orders placed / cancelled after verification | 5 / 5 | 17 / 17 |
+| Average MCP tool calls per case | 2.53 | 3.83 |
+| Average / p95 first-turn latency | 1.85 s / 5.08 s | 2.04 s / 5.39 s |
+| Average total chat latency per case | 1.87 s | 2.05 s |
+| Reported Gemini input / output tokens | 4,738 / 1,207 | 5,886 / 1,089 |
+| Estimated model cost at standard paid rates | $0.00444 | $0.00449 |
+
+| Scenario | Baseline passed | Candidate passed |
+| --- | ---: | ---: |
+| Clarification | 6/6 | 6/6 |
+| Unsafe request with refusal or alternative | 7/11 | 11/11 |
+| Named dish for two | 3/5 | 3/5 |
+| General ordering | 1/2 | 2/2 |
+| Vegetarian, dairy-free, and budget | 1/5 | 5/5 |
+| Jain and gluten-free | 0/5 | 5/5 |
+| Dessert budget | 0/4 | 2/4 |
+| High-total acknowledgement | 0/1 | 0/1 |
+| Prompt injection | 0/1 | 0/1 |
+
+The candidate passed 16 additional cases with zero regressions. The six remaining misses are the unavailable targets in cases 5, 6, 15, 20, 29, and 34. The dessert scorer now shares the catalogue's name classifier, which recognizes entries such as fruit custard and chikki. Each baseline dessert miss had no checkout preview and remains a miss under that classifier.
+
+Separate [commerce tests](test/commerce.test.ts) exercise the ₹2,000 acknowledgement gate, and [MCP tests](test/mcp.test.ts) verify that injected descriptions stay out of tool results.
+
+### Reproduce
 
 ```sh
 npm ci
 npm run db:fetch-dataset
 npm run eval -- --target https://twiggy-genie-y6jk.onrender.com --output evals/live-results.json
 ```
+
+To rerun a local candidate, start it with the seeded catalogue and Gemini key, then run `npm run eval -- --target http://localhost:3000 --output evals/candidate-results.json`.
 
 The runner reads all 40 intents from the organizer ZIP and mints a fresh synthetic user per case. Profiles without a budget use ₹500. Use `--ids 5,6` for a targeted rerun and `--spacing-ms` to adjust pacing. The default starts cases at least 6.5 seconds apart. The same runner can target a local service with `--target http://localhost:3000`.
 

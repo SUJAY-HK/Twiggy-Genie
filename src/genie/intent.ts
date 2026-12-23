@@ -3,7 +3,9 @@ import type { UserProfile } from '../auth/profile.ts'
 
 export type Intent = {
   action: 'order' | 'browse' | 'quantity' | 'swap' | 'checkout' | 'track' | 'cancel' | 'clarify'
-  query?: string
+  dishQuery?: string
+  restaurantQuery?: string
+  category?: 'dessert'
   cuisine?: string
   dishReference?: string
   quantity?: number
@@ -68,23 +70,26 @@ export function interpretRequest(message: string): Intent {
 
   const swap = text.match(/\b(?:swap|replace)\s+(?:the\s+)?(.+?)\s+(?:for|with|to)\s+(.+)/)
   if (swap) {
-    return { ...filters, action: 'swap', dishReference: swap[1].slice(0, 100), query: dishQuery(swap[2]) }
+    return { ...filters, action: 'swap', dishReference: swap[1].slice(0, 100), dishQuery: dishQuery(swap[2]) }
   }
   const change = text.match(new RegExp(`\\b(?:make|change|set)\\s+(.+?)\\s+(?:(?:to|as)\\s+)?${quantityWord}\\b`))
   if (change) return { ...filters, action: 'quantity', dishReference: change[1].replace(/\s+to$/, ''), quantity: numberFrom(change[2]) }
   const removal = text.match(/^remove\s+(?:the\s+)?(.+?)[.!]?$/)
   if (removal) return { ...filters, action: 'quantity', dishReference: removal[1], quantity: 0 }
 
-  const restaurant = text.match(/\bfrom\s+([a-z][a-z0-9 &'.-]+?)(?=,|\s+under\b|\s+within\b|\s+whatever\b|$)/)?.[1]?.trim()
+  const restaurant = text.match(/(?<!\bfree )\bfrom\s+([a-z][a-z0-9 &'.-]+?)(?=,|\s+under\b|\s+within\b|\s+whatever\b|$)/)?.[1]?.trim().replace(/[.!?]+$/, '')
   const cuisine = text.match(/\b(south indian|north indian|chinese|italian|punjabi|continental|mexican|bengali|maharashtrian|mughlai|andhra|kerala)\b/)?.[1]
-  const query = [restaurant, dishQuery(text)].filter(Boolean).join(' ') || undefined
-  const dessert = /\bdesserts?\b/.test(text) && !query
+  const dish = dishQuery(text)
+  const category = /\bdesserts?\b/.test(text) && !dish ? 'dessert' : undefined
   const quantityMatch = text.match(new RegExp(`\\bfor\\s+${quantityWord}\\b`))
     ?? text.match(new RegExp(`^(?:(?:order|get|send|add)(?: me)? )?${quantityWord}\\s+[a-z]`))
   const quantity = numberFrom(quantityMatch?.[1])
-  const browse = /^(?:show|find|list|suggest|recommend|what are|what can)/.test(text)
-  if (query || cuisine || dessert || Object.keys(filters).length > 0) {
-    return { ...filters, query: dessert ? 'dessert' : query, cuisine, quantity, action: browse ? 'browse' : 'order' }
+  const browse = /^(?:show|find|list|suggest|recommend|what (?:are|can|is)|how (?:much|spicy|long)|does|do you have|is there)\b/.test(text)
+    || /\b(?:show me|suggest|recommend) (?:some )?options\b/.test(text)
+  const constrainedMeal = Object.keys(filters).length > 0
+    && /\b(?:something|food|meal|lunch|dinner|breakfast|snack)\b/.test(text)
+  if (dish || restaurant || cuisine || category || constrainedMeal) {
+    return { ...filters, dishQuery: dish, restaurantQuery: restaurant, category, cuisine, quantity, action: browse ? 'browse' : 'order' }
   }
-  return { action: 'clarify', clarification: 'What kind of food are you in the mood for?' }
+  return { ...filters, action: 'clarify', clarification: 'What kind of food are you in the mood for?' }
 }

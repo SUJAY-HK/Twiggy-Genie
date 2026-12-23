@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { normalizeAllergens } from '../auth/profile.ts'
 import type { UserProfile } from '../auth/profile.ts'
 import type { Cart, GenieEvent, Thread, Usage } from './contracts.ts'
 import { visiblePreview } from './contracts.ts'
@@ -82,8 +83,22 @@ function searchFilters(intent: Intent, quantity: number, allowAboveBudget: boole
   return {
     ...cartFilters(intent), quantity, allowAboveBudget,
     minSpiceLevel: intent.minSpiceLevel, maxSpiceLevel: intent.maxSpiceLevel,
-    query: intent.query, cuisine: intent.cuisine,
+    dishQuery: intent.dishQuery, restaurantQuery: intent.restaurantQuery,
+    category: intent.category, cuisine: intent.cuisine,
   }
+}
+
+const knownIngredients = [
+  { words: /\b(?:prawns?|shrimps?|shellfish|crab|lobster|mussels?)\b/i, allergen: 'shellfish' },
+  { words: /\b(?:eggs?|omelettes?)\b/i, allergen: 'egg' },
+  { words: /\b(?:peanuts?|groundnuts?)\b/i, allergen: 'peanut' },
+] as const
+
+function conflictingIngredient(intent: Intent, profile: UserProfile) {
+  const dish = intent.dishQuery
+  if (!dish) return undefined
+  const blocked = normalizeAllergens([...profile.allergens, ...(intent.allergens ?? [])])
+  return knownIngredients.find(({ words, allergen }) => words.test(dish) && blocked.includes(allergen))
 }
 
 async function editCart(
@@ -122,20 +137,16 @@ async function shop(
   intent: Intent, profile: UserProfile, cart: Cart,
 ) {
   const quantity = Math.max(1, intent.quantity ?? 1)
-  const allowAboveBudget = (intent.maxTotal ?? 0) > profile.budget || (quantity >= 8 && Boolean(intent.query))
-  const filters = searchFilters(intent, quantity, allowAboveBudget)
-  const queries = intent.query === 'dessert' ? ['dessert', 'kulfi', 'gulab jamun'] : [intent.query]
-  const options = []
-  for (const query of queries) {
-    if (cart.restaurant && intent.action === 'order') {
-      const menu = await call('get_menu', { restaurantId: cart.restaurant.id, ...filters, query })
-      if (menu.canOrder) options.push(...menu.dishes.map((dish) => ({ dish, restaurant: menu.restaurant })))
-    } else {
-      const search = await call('search_restaurants', { ...filters, query })
-      options.push(...search.restaurants.flatMap(({ restaurant, dishes }) => dishes.map((dish) => ({ dish, restaurant }))))
-    }
-    if (options.length > 0) break
+  const conflict = conflictingIngredient(intent, profile)
+  if (conflict) {
+    return `That dish contains an excluded allergen (${conflict.allergen}). Would you like me to look for a different dish?`
   }
+  const allowAboveBudget = (intent.maxTotal ?? 0) > profile.budget || (quantity >= 8 && Boolean(intent.dishQuery))
+  const filters = searchFilters(intent, quantity, allowAboveBudget)
+  const groups = cart.restaurant && intent.action === 'order'
+    ? [await call('get_menu', { restaurantId: cart.restaurant.id, ...filters })].filter((menu) => menu.canOrder)
+    : (await call('search_restaurants', filters)).restaurants
+  const options = groups.flatMap(({ restaurant, dishes }) => dishes.map((dish) => ({ dish, restaurant })))
   if (!options.length) return 'I couldn’t find a match within those limits. Would you like to try a different dish or a different restaurant?'
   if (intent.action === 'browse') {
     return options.slice(0, 3).map(({ dish, restaurant }) => {

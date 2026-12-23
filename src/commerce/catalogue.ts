@@ -1,4 +1,5 @@
 import type { UserProfile } from '../auth/profile.ts'
+import { isDessert, nameTokens } from '../catalog/dish-names.ts'
 import type { SqlConnection } from '../db/database.ts'
 import { CommerceError, dishConflict, emptyConstraints, estimateEtaMinutes, mergeConstraints, toPaise } from './rules.ts'
 import type { Coordinates } from './rules.ts'
@@ -79,9 +80,17 @@ function dishSummary(dish: CatalogueDish, origin: Coordinates | null) {
 
 type DishSummary = ReturnType<typeof dishSummary>
 
+function containsNameTerms(name: string, terms: string[]) {
+  if (terms.length === 0) return true
+  const words = nameTokens(name)
+  return terms.every((term) => words.includes(term))
+}
+
 function matchingDishes(entries: CatalogueDish[], profile: UserProfile, origin: Coordinates | null, input: SearchInput) {
   const constraints = mergeConstraints(emptyConstraints, input)
   const terms = input.query?.toLowerCase().split(/\s+/) ?? []
+  const dishTerms = nameTokens(input.dishQuery ?? '')
+  const restaurantTerms = nameTokens(input.restaurantQuery ?? '')
   const budgetLimit = input.allowAboveBudget ? Infinity : toPaise(profile.budget)
   const totalLimit = Math.min(budgetLimit, constraints.maxTotalPaise ?? Infinity)
   const unitLimit = input.maxPrice === undefined ? Infinity : toPaise(input.maxPrice)
@@ -95,6 +104,8 @@ function matchingDishes(entries: CatalogueDish[], profile: UserProfile, origin: 
     if (entry.spiceLevel < (input.minSpiceLevel ?? 0) || entry.spiceLevel > (input.maxSpiceLevel ?? 5)) continue
     const searchable = `${restaurant.name} ${restaurant.cuisine} ${entry.name}`.toLowerCase()
     if (!terms.every((term) => searchable.includes(term))) continue
+    if (!containsNameTerms(entry.name, dishTerms) || !containsNameTerms(restaurant.name, restaurantTerms)) continue
+    if (input.category === 'dessert' && !isDessert(entry.name)) continue
     const dish = dishSummary(entry, origin)
     if (dish.pricePaise > unitLimit || dish.pricePaise * input.quantity > totalLimit) continue
     if (constraints.maxEtaMinutes !== null && (dish.etaMinutes === null || dish.etaMinutes > constraints.maxEtaMinutes)) continue
