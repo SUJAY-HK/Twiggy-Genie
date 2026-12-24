@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { UserProfile } from '../../src/auth/profile.ts'
 import { api, jsonBody } from './api.ts'
 import type { User } from './api.ts'
@@ -44,7 +44,7 @@ export function Brand() {
   return <span className="brand"><span className="brand-mark" aria-hidden="true">✦</span><span>Twiggy <em>Genie</em></span></span>
 }
 
-export function AccountGate({ onLogin }: { onLogin: (user: User) => void }) {
+export function AccountGate({ onLogin, themeToggle }: { onLogin: (user: User) => void; themeToggle: ReactNode }) {
   const [signup, setSignup] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -67,7 +67,7 @@ export function AccountGate({ onLogin }: { onLogin: (user: User) => void }) {
   }
   return <main className="gate">
     <section className="gate-intro">
-      <Brand />
+      <div className="gate-header"><Brand />{themeToggle}</div>
       <div>
         <h1>Dinner starts<br />with a conversation.</h1>
         <p>Tell Genie what sounds good, when you want it, and what to leave out.</p>

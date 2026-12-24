@@ -84,7 +84,7 @@ export async function placeOrder(db: Database, userId: string, input: PlaceOrder
       throw new CommerceError('HIGH_TOTAL_ACK_REQUIRED', 'Confirm again to place an order above ₹2,000.')
     }
     if (quote.requiresAboveBudgetAcknowledgement && !input.acknowledgeAboveBudget) {
-      throw new CommerceError('BUDGET_ACK_REQUIRED', 'Confirm the quoted total above your profile budget.')
+      throw new CommerceError('BUDGET_ACK_REQUIRED', 'Confirm the quoted total above your budget.')
     }
 
     const { rows: [used] } = await tx.query(`

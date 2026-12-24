@@ -18,6 +18,7 @@ test('Gemini browse classifications and invented names preserve clear ordering r
   assert.equal(jain.action, 'order')
   assert.equal(jain.dishQuery, undefined)
   assert.equal(jain.diet, 'jain')
+  assert.equal(combineIntent({ action: 'order', maxTotal: 500 }, interpretRequest(lunch), lunch).maxTotal, undefined)
 
   const dessert = 'a dessert under 150'
   const sweet = combineIntent({ action: 'browse', dishQuery: 'dessert' }, interpretRequest(dessert), dessert)
