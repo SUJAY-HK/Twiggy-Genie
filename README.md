@@ -100,6 +100,10 @@ Try “update the qty to 2 and place the order” with a single cart item. Genie
 
 Genie runs with a local interpreter by default. To enable Gemini intent recognition, set `GOOGLE_GENERATIVE_AI_API_KEY` in your server environment. `GENIE_MODEL` can override `gemini-3.5-flash-lite`. This optional integration sends the latest message, recent chat, and relevant shopping profile and cart details to Google. Account credentials, bearer tokens, and saved delivery addresses stay on the server. Genie falls back to local interpretation if the provider is unavailable.
 
+### Hinglish ordering
+
+Try “₹300 ke andar kuch teekha chahiye, 30 minute mein, peanuts mat daalna, main vegetarian hoon”. If Genie finds an eligible item, send “isko do kar do” to update its quantity. Review the revised total, then reply “haan” to approve the active preview or “abhi nahi” to decline. A reply such as “haan, lekin do kar do” updates the quantity and asks for approval again. Hinglish chat commands work with the local interpreter and when Gemini is configured. Replies and checkout labels are in English.
+
 ## Reproduce the live evals
 
 ### Review of the 22 misses

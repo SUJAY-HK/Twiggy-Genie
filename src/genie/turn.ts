@@ -8,8 +8,8 @@ import { GenieToolError } from './mcp.ts'
 import type { CallTool } from './mcp.ts'
 import { planTurn } from './model.ts'
 
-const confirm = /^(?:yes|yes please|confirm|confirm order|confirm the order|place it|go ahead|proceed|i confirm)[.! ]*$/i
-const decline = /^(?:no|no thanks|not now|stop|don't place it|do not place it)[.! ]*$/i
+const confirm = /^(?:yes|yes please|confirm|confirm order|confirm the order|place it|go ahead|proceed|i confirm|(?:ji )?haan(?:[, ]+please|[, ]+order kar do)?)[.! ]*$/i
+const decline = /^(?:no|no thanks|not now|stop|don't place it|do not place it|(?:abhi )?nah(?:i|in)(?: chahiye)?|order mat kar(?:o|na))[.! ]*$/i
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 })
 const money = (paise: number) => inr.format(paise / 100)
 
