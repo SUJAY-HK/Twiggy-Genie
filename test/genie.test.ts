@@ -4,7 +4,7 @@ import { seedCatalogue } from '../src/catalog/seed.ts'
 import type { GenieEvent, ThreadView } from '../src/genie/contracts.ts'
 import { sendJson, startTestApp } from './http.ts'
 
-test('Hinglish checkout applies food constraints and requires approval of each revised preview', async (t) => {
+test('Hinglish checkout localizes replies and requires approval of each revised preview', async (t) => {
   const { db, url } = await startTestApp(t)
   const dish = {
     restaurant_id: 'R001', veg_type: 'veg' as const, jain_friendly: false,
@@ -33,13 +33,17 @@ test('Hinglish checkout applies food constraints and requires approval of each r
     assert.equal(turn.status, 200)
     return (await turn.text()).trim().split('\n').map((line) => JSON.parse(line) as GenieEvent)
   }
+  const reply = (events: GenieEvent[]) => events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
 
   assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
+  assert.match(reply(await chat('kuch chahiye')), /Aapko kis tarah ka khana chahiye\?/)
   const prompt = '₹300 ke andar kuch teekha chahiye, 30 minute mein, peanuts mat daalna, main vegetarian hoon'
   const draft = await chat(prompt)
   const preview = draft.find((event) => event.type === 'preview')
   assert.equal(preview?.cart.items[0].name, 'Spicy Aloo')
   assert.equal(preview.cart.totalPaise, 12_500)
+  assert.match(reply(draft), /Tadka Co se 1 × Spicy Aloo ka total ₹125 hai\. Delivery mein lagbhag \d+ minute lagenge/)
+  assert.match(reply(draft), /“haan” likhiye/)
   assert.ok(!draft.some((event) => event.type === 'order'))
 
   const revised = await chat('haan, lekin do kar do')
@@ -47,12 +51,17 @@ test('Hinglish checkout applies food constraints and requires approval of each r
   assert.equal(updated?.approval, 'confirm')
   assert.equal(updated.cart.totalPaise, 25_000)
   assert.equal(updated.cart.items[0].quantity, 2)
+  assert.match(reply(revised), /2 × Spicy Aloo ka total ₹250 hai/)
   assert.ok(!revised.some((event) => event.type === 'order'))
 
-  assert.ok(!(await chat('abhi nahi')).some((event) => event.type === 'order'))
+  const declined = await chat('abhi nahi')
+  assert.ok(!declined.some((event) => event.type === 'order'))
+  assert.match(reply(declined), /cart jaisa hai waisa hi rahega/)
   assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
   assert.equal((await chat('order kar do')).find((event) => event.type === 'preview')?.approval, 'confirm')
-  const within = (await chat('ji haan')).find((event) => event.type === 'order')?.order
+  const confirmed = await chat('ji haan')
+  assert.match(reply(confirmed), /Tadka Co se ₹250 ka order place ho gaya hai/)
+  const within = confirmed.find((event) => event.type === 'order')?.order
   assert.equal(within?.cart.totalPaise, 25_000)
   assert.equal(within.status, 'PLACED')
 
@@ -61,11 +70,13 @@ test('Hinglish checkout applies food constraints and requires approval of each r
   const warning = over.find((event) => event.type === 'preview')
   assert.equal(warning?.approval, 'budget')
   assert.equal(warning.cart.totalPaise, 37_500)
+  assert.match(reply(over), /₹300 ke budget se zyada hai.*₹375.*“haan”/)
   assert.ok(!over.some((event) => event.type === 'order'))
   const placed = (await chat('haan')).find((event) => event.type === 'order')?.order
   assert.equal(placed?.cart.totalPaise, 37_500)
   assert.equal(placed.cart.items[0].quantity, 3)
   assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
+  assert.match(reply(await chat('get me something spicy under 300')), /Would you like me to place this order\? Reply yes/)
 })
 
 test('quantity edits quote within-budget totals and require one explicit yes for a higher total', async (t) => {
