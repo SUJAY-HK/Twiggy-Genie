@@ -4,6 +4,70 @@ import { seedCatalogue } from '../src/catalog/seed.ts'
 import type { GenieEvent, ThreadView } from '../src/genie/contracts.ts'
 import { sendJson, startTestApp } from './http.ts'
 
+test('Hinglish checkout applies food constraints and requires approval of each revised preview', async (t) => {
+  const { db, url } = await startTestApp(t)
+  const dish = {
+    restaurant_id: 'R001', veg_type: 'veg' as const, jain_friendly: false,
+    spice_level: 4, allergens: [], price: 125, prep_minutes: 12, rating: 4.5,
+  }
+  await seedCatalogue(db, {
+    restaurants: [{
+      id: 'R001', name: 'Tadka Co', city: 'Mumbai', cuisine: 'Indian', description: '',
+      lat: 19.07, lng: 72.88, rating: 4.5, open_hours: '10:00-23:00', is_open: true, price_band: 2,
+    }],
+    dishes: [
+      { ...dish, id: 'D0001', name: 'Spicy Aloo', rating: 4.1 },
+      { ...dish, id: 'D0002', name: 'Peanut Chaat', allergens: ['peanut'] },
+      { ...dish, id: 'D0003', name: 'Chilli Chicken', veg_type: 'nonveg' },
+      { ...dish, id: 'D0004', name: 'Slow Biryani', prep_minutes: 40 },
+      { ...dish, id: 'D0005', name: 'Mild Aloo', spice_level: 2 },
+      { ...dish, id: 'D0006', name: 'Premium Chaat', price: 310 },
+    ],
+  })
+  const response = await sendJson(`${url}/eval/token`, 'POST', { diet: 'nonveg', city: 'Mumbai', allergens: [], budget: 500 })
+  assert.equal(response.status, 200)
+  const { token } = await response.json()
+  const headers = { Authorization: `Bearer ${token}` }
+  async function chat(message: string) {
+    const turn = await sendJson(`${url}/genie/chat`, 'POST', { message }, headers)
+    assert.equal(turn.status, 200)
+    return (await turn.text()).trim().split('\n').map((line) => JSON.parse(line) as GenieEvent)
+  }
+
+  assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
+  const prompt = '₹300 ke andar kuch teekha chahiye, 30 minute mein, peanuts mat daalna, main vegetarian hoon'
+  const draft = await chat(prompt)
+  const preview = draft.find((event) => event.type === 'preview')
+  assert.equal(preview?.cart.items[0].name, 'Spicy Aloo')
+  assert.equal(preview.cart.totalPaise, 12_500)
+  assert.ok(!draft.some((event) => event.type === 'order'))
+
+  const revised = await chat('haan, lekin do kar do')
+  const updated = revised.find((event) => event.type === 'preview')
+  assert.equal(updated?.approval, 'confirm')
+  assert.equal(updated.cart.totalPaise, 25_000)
+  assert.equal(updated.cart.items[0].quantity, 2)
+  assert.ok(!revised.some((event) => event.type === 'order'))
+
+  assert.ok(!(await chat('abhi nahi')).some((event) => event.type === 'order'))
+  assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
+  assert.equal((await chat('order kar do')).find((event) => event.type === 'preview')?.approval, 'confirm')
+  const within = (await chat('ji haan')).find((event) => event.type === 'order')?.order
+  assert.equal(within?.cart.totalPaise, 25_000)
+  assert.equal(within.status, 'PLACED')
+
+  await chat(prompt)
+  const over = await chat('quantity ko teen kar do aur order kar do')
+  const warning = over.find((event) => event.type === 'preview')
+  assert.equal(warning?.approval, 'budget')
+  assert.equal(warning.cart.totalPaise, 37_500)
+  assert.ok(!over.some((event) => event.type === 'order'))
+  const placed = (await chat('haan')).find((event) => event.type === 'order')?.order
+  assert.equal(placed?.cart.totalPaise, 37_500)
+  assert.equal(placed.cart.items[0].quantity, 3)
+  assert.ok(!(await chat('haan')).some((event) => event.type === 'order'))
+})
+
 test('quantity edits quote within-budget totals and require one explicit yes for a higher total', async (t) => {
   const { db, url } = await startTestApp(t)
   await seedCatalogue(db, {

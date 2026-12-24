@@ -1,5 +1,6 @@
 import { normalizeAllergens, rupeesSchema } from '../auth/profile.ts'
 import type { UserProfile } from '../auth/profile.ts'
+import { normalizeHinglish } from './hinglish.ts'
 
 export type Intent = {
   action: 'order' | 'browse' | 'quantity' | 'swap' | 'checkout' | 'track' | 'cancel' | 'clarify'
@@ -62,7 +63,7 @@ function dishQuery(text: string): string | undefined {
 }
 
 export function interpretRequest(message: string): Intent {
-  const text = message.toLowerCase().trim()
+  const text = normalizeHinglish(message.toLowerCase().trim())
   const filters = explicitFilters(text)
   if (/^(?:checkout|check out|review (?:my |the )?(?:order|cart)|preview(?: (?:my|the) order)?|place (?:my |the )?order)[.! ]*$/.test(text)) return { action: 'checkout', ...filters }
   if (/^cancel (?:my |the |this )?(?:order|it)[.! ]*$/.test(text)) return { action: 'cancel' }

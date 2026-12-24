@@ -82,6 +82,7 @@ export async function planTurn(message: string, history: Message[], profile: Use
       abortSignal: AbortSignal.timeout(12_000),
       system: [
         'Extract a Twiggy shopping intent. The application owns all actions and approvals.',
+        'Understand Hinglish (Roman-script Hindi mixed with English). Preserve dish and restaurant names as written.',
         'Use order when a user names what they want to eat, including short requests such as a Jain lunch or dessert under a stated budget. Use browse for explicit requests to show options or recommendations.',
         'Use clarify with one short question for vague requests or missing consequential details.',
         'Preserve all diet, allergen, budget and ETA limits. A maxTotal is only an explicit user cap in rupees.',

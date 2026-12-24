@@ -3,6 +3,33 @@ import { test } from 'node:test'
 import { interpretRequest } from '../src/genie/intent.ts'
 import { combineIntent } from '../src/genie/model.ts'
 
+test('Hinglish ordering keeps explicit limits even when Gemini suggests a looser plan', () => {
+  const message = '₹300 ke andar kuch teekha chahiye, 30 minute mein, moongfali mat daalna, main vegetarian hoon'
+  const local = interpretRequest(message)
+  const intent = combineIntent({ action: 'browse', diet: 'nonveg', maxTotal: 600, maxEtaMinutes: 45 }, local, message)
+  assert.equal(intent.action, 'order')
+  assert.equal(intent.diet, 'veg')
+  assert.equal(intent.maxTotal, 300)
+  assert.equal(intent.maxEtaMinutes, 30)
+  assert.equal(intent.minSpiceLevel, 4)
+  assert.deepEqual(intent.allergens, ['peanut'])
+
+  const browse = interpretRequest('250 rupaye se kam Jain khana dikhao, zyada teekha nahi, peanuts aur dairy nahi chahiye')
+  assert.equal(browse.action, 'browse')
+  assert.equal(browse.diet, 'jain')
+  assert.equal(browse.maxTotal, 250)
+  assert.equal(browse.maxSpiceLevel, 2)
+  assert.deepEqual(browse.allergens?.sort(), ['dairy', 'peanut'])
+
+  const named = interpretRequest('mujhe do masala dosa chahiye')
+  assert.equal(named.action, 'order')
+  assert.equal(named.dishQuery, 'masala dosa')
+  assert.equal(named.quantity, 2)
+  assert.deepEqual(interpretRequest('paneer biryani ko teen kar dijiye'), {
+    action: 'quantity', dishReference: 'paneer biryani', quantity: 3,
+  })
+})
+
 test('Gemini browse classifications and invented names preserve clear ordering requests', () => {
   const dinner = 'a vegetarian dinner without dairy under 350'
   const vegetarian = combineIntent({ action: 'browse', dishQuery: 'vegetarian dinner', cuisine: 'South Indian' }, interpretRequest(dinner), dinner)
