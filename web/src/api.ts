@@ -29,6 +29,11 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json()
 }
 
+export async function fetchReplyAudio(reply: string, signal: AbortSignal): Promise<Blob> {
+  const response = await checked(await fetch('/api/genie/speech', { ...jsonBody('POST', { reply }), signal }))
+  return response.blob()
+}
+
 export async function streamChat(message: string, onEvent: (event: GenieEvent) => void) {
   const response = await checked(await fetch('/api/genie/chat', jsonBody('POST', { message })))
   if (!response.body) throw new Error('The reply stream is unavailable.')

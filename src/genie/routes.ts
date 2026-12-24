@@ -9,10 +9,13 @@ import { HttpError } from '../http/errors.ts'
 import { visiblePreview } from './contracts.ts'
 import type { GenieEvent, ThreadView } from './contracts.ts'
 import { withMcpClient } from './mcp.ts'
+import { maxSpeechTextLength, synthesizeReply } from './speech.ts'
 import { beginTurn, finishTurn, readThread, releaseTurn } from './store.ts'
 import { runTurn } from './turn.ts'
+import { replyVoiceLocale } from './voice-language.ts'
 
 const input = z.strictObject({ message: z.string().trim().min(1).max(2_000) })
+const speechInput = z.strictObject({ reply: z.string().min(1).max(maxSpeechTextLength) })
 
 function backendPort(request: Request) {
   const port = request.socket.localPort
@@ -25,6 +28,10 @@ export function createGenieRouter(db: Database) {
   const chatLimit = rateLimit({
     windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Try again in a minute.' } },
+  })
+  const speechLimit = rateLimit({
+    windowMs: 60_000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { error: { code: 'SPEECH_LIMITED', message: 'Too many playback requests. Try again in a minute.' } },
   })
   router.use('/genie', async (request, response, next) => {
     response.set('Cache-Control', 'no-store')
@@ -56,6 +63,18 @@ export function createGenieRouter(db: Database) {
       return
     }
     response.json(await withMcpClient(db, userId, backendPort(request), (call) => call('track_order', { orderId: lastOrderId })))
+  })
+
+  router.post('/genie/speech', speechLimit, async (request, response) => {
+    const { reply } = speechInput.parse(request.body)
+    const { messages } = await readThread(db, response.locals.user.id)
+    const index = messages.findLastIndex((message) => message.role === 'assistant')
+    const previous = messages[index - 1]
+    if (messages[index]?.text !== reply || previous?.role !== 'user') {
+      throw new HttpError(409, 'SPEECH_REPLY_CHANGED', 'Refresh Genie before replaying the latest reply.')
+    }
+    const audio = await synthesizeReply(reply, replyVoiceLocale(previous.text))
+    response.type('audio/wav').send(audio)
   })
 
   router.post('/genie/chat', chatLimit, async (request, response) => {
