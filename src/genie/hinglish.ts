@@ -14,6 +14,26 @@ const excludedIngredients = new RegExp(
   + '\\s+(?:mat\\s+(?:daalna|dalna|daalo|dalo|dena|add karna)|nah(?:i|in)(?:\\s+chahiye)?|se allergy hai)\\b', 'g',
 )
 
+export function isHinglish(message: string): boolean {
+  return /\b(?:haan|nahin?|chahiye|mujhe|batao|dikhao|bina|bagair|khana|khaana|kar (?:do|de|dijiye)|karo|ke andar|se kam|hoon|hai|lekin|mat (?:daalna|dalna|daalo|dalo))\b/i.test(message)
+}
+
+const foodErrors: Record<string, string> = {
+  EMPTY_CART: 'Order review karne se pehle cart mein koi dish add kijiye.',
+  RESTAURANT_CLOSED: 'Yeh restaurant abhi band hai.',
+  ALLERGEN_CONFLICT: 'Cart ki ek dish mein aisa allergen hai jise aap avoid karna chahte hain.',
+  DIET_CONFLICT: 'Cart ki ek dish aapki diet ke hisaab se nahi hai.',
+  BUDGET_LIMIT_EXCEEDED: 'Cart ka total aapke budget se zyada hai.',
+  ABOVE_PROFILE_BUDGET: 'Cart ka total aapke profile budget se zyada hai.',
+  ETA_LIMIT_EXCEEDED: 'Delivery mein aapki di hui time limit se zyada waqt lagega.',
+  QUANTITY_LIMIT: 'Cart mein ek dish ki maximum quantity 99 hai.',
+  CANCELLATION_CLOSED: 'Yeh order ab cancel nahi ho sakta.',
+}
+
+export function hinglishToolError(code: string): string {
+  return foodErrors[code] ?? 'Yeh request poori nahi ho saki. Cart check karke dobara try kijiye.'
+}
+
 export function normalizeHinglish(text: string): string {
   const edit = text.match(quantityEdit)
   if (edit) {
