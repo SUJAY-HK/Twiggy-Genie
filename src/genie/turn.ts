@@ -7,6 +7,7 @@ import { hinglishToolError, isHinglish } from './hinglish.ts'
 import type { Intent } from './intent.ts'
 import { GenieToolError } from './mcp.ts'
 import type { CallTool } from './mcp.ts'
+import { currentMealPeriod, mealLabels } from './mealtime.ts'
 import { planTurn } from './model.ts'
 
 const confirm = /^(?:yes|yes please|confirm|confirm order|confirm the order|place it|go ahead|proceed|i confirm|(?:ji )?haan(?:[, ]+please|[, ]+order kar do)?)[.! ]*$/i
@@ -181,21 +182,30 @@ async function shop(
       `Is dish mein ${conflict.allergen} hai, jise aap avoid karna chahte hain. Kya main koi aur dish dhoondhun?`,
     )
   }
-  const allowAboveBudget = (intent.maxTotal ?? 0) > profile.budget || (quantity >= 8 && Boolean(intent.dishQuery))
+  const period = intent.mealPeriod === 'now' ? currentMealPeriod() : intent.mealPeriod
+  const allowAboveBudget = !period && ((intent.maxTotal ?? 0) > profile.budget || (quantity >= 8 && Boolean(intent.dishQuery)))
   const filters = searchFilters(intent, quantity, allowAboveBudget)
-  const groups = cart.restaurant && intent.action === 'order'
+  let groups = cart.restaurant && intent.action === 'order'
     ? [await call('get_menu', { restaurantId: cart.restaurant.id, ...filters })].filter((menu) => menu.canOrder)
-    : (await call('search_restaurants', filters)).restaurants
+    : (await call('search_restaurants', { ...filters, mealPeriod: period })).restaurants
+  const showAlternatives = Boolean(period && !groups.length)
+  if (showAlternatives) groups = (await call('search_restaurants', filters)).restaurants
   const options = groups.flatMap(({ restaurant, dishes }) => dishes.map((dish) => ({ dish, restaurant })))
   if (!options.length) return say(
     'I couldn’t find a match within those limits. Would you like to try a different dish or a different restaurant?',
     'Aapki conditions ke hisaab se koi dish nahi mili. Kya aap koi aur dish ya restaurant try karna chahenge?',
   )
   if (intent.action === 'browse') {
-    return options.slice(0, 3).map(({ dish, restaurant }) => {
+    const list = options.slice(0, 3).map(({ dish, restaurant }) => {
       const eta = dish.etaMinutes === null ? '' : ` · ${dish.etaMinutes} min`
       return say(`${dish.name} from ${restaurant.name} · ${money(dish.pricePaise)}${eta}`, `${restaurant.name} se ${dish.name} · ${money(dish.pricePaise)}${eta}`)
     }).join('\n')
+    if (!period) return list
+    const meal = mealLabels[period]
+    const heading = showAlternatives
+      ? say(`I couldn’t find a match for ${meal.english}. These other dishes fit your limits:`, `${meal.hinglish} ke liye matching dish nahi mili. Yeh doosri dishes aapki conditions mein fit hain:`)
+      : say(`Here are some options for ${meal.english}:`, `${meal.hinglish} ke liye yeh options hain:`)
+    return `${heading}\n\n${list}`
   }
   await call('add_to_cart', {
     dishId: options[0].dish.id, quantity, constraints: cartFilters(intent), allowAboveBudget,

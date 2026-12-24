@@ -15,7 +15,7 @@ const excludedIngredients = new RegExp(
 )
 
 export function isHinglish(message: string): boolean {
-  return /\b(?:haan|nahin?|chahiye|mujhe|batao|dikhao|bina|bagair|khana|khaana|kar (?:do|de|dijiye)|karo|ke andar|se kam|hoon|hai|lekin|mat (?:daalna|dalna|daalo|dalo))\b/i.test(message)
+  return /\b(?:haan|nahin?|chahiye|mujhe|batao|dikhao|bina|bagair|khana|khaana|kar (?:do|de|dijiye)|karo|ke andar|se kam|hoon|hai|lekin|kha(?:un|oon)|mat (?:daalna|dalna|daalo|dalo))\b/i.test(message)
 }
 
 const foodErrors: Record<string, string> = {
@@ -43,6 +43,7 @@ export function normalizeHinglish(text: string): string {
   }
 
   return text
+    .replace(/^(?:abhi\s+)?(?:main\s+)?kya\s+kha(?:un|oon)\b/, 'what should i eat right now')
     .replace(countedOrder, (_, amount: string, order: string) => `get ${counts[amount] ?? amount} ${order}`)
     .replace(/^\s*(?:order kar(?:o| do| dijiye)|order laga do)[.! ]*$/, 'checkout')
     .replace(/\b(\d{1,3})\s*(?:minutes?|mins?)\s+(?:ke andar|mein|me)\b/g, 'within $1 minutes')

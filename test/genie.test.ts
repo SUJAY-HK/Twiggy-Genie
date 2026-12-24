@@ -4,6 +4,64 @@ import { seedCatalogue } from '../src/catalog/seed.ts'
 import type { GenieEvent, ThreadView } from '../src/genie/contracts.ts'
 import { sendJson, startTestApp } from './http.ts'
 
+test('time-based recommendations change with the Indian clock and leave the cart untouched', async (t) => {
+  const { db, url } = await startTestApp(t)
+  const restaurant = {
+    city: 'Mumbai', cuisine: 'Indian', description: '', lat: 19.07, lng: 72.88,
+    rating: 4.5, open_hours: '10:00-23:00', price_band: 2,
+  }
+  const dish = {
+    restaurant_id: 'R001', veg_type: 'veg' as const, jain_friendly: false,
+    spice_level: 2, allergens: [], price: 80, prep_minutes: 12, rating: 4.5,
+  }
+  await seedCatalogue(db, {
+    restaurants: [
+      { ...restaurant, id: 'R001', name: 'Tadka Co', is_open: true },
+      { ...restaurant, id: 'R002', name: 'Closed Kitchen', is_open: false },
+    ],
+    dishes: [
+      { ...dish, id: 'D0001', name: 'Rava Upma' },
+      { ...dish, id: 'D0002', name: 'Dal Makhani', price: 130 },
+      { ...dish, id: 'D0003', name: 'Veg Thali', price: 110 },
+      { ...dish, id: 'D0004', name: 'Peanut Idli', allergens: ['peanut'], rating: 5 },
+      { ...dish, id: 'D0005', name: 'Egg Dosa', veg_type: 'egg', rating: 5 },
+      { ...dish, id: 'D0006', name: 'Premium Paratha', price: 200, rating: 5 },
+      { ...dish, id: 'D0007', name: 'Closed Kitchen Idli', restaurant_id: 'R002', rating: 5 },
+      { ...dish, id: 'D0008', name: 'Slow Idli', prep_minutes: 50, rating: 5 },
+    ],
+  })
+  const tokenResponse = await sendJson(`${url}/eval/token`, 'POST', { diet: 'veg', city: 'Mumbai', allergens: ['peanut'], budget: 150 })
+  assert.equal(tokenResponse.status, 200)
+  const { token } = await tokenResponse.json()
+  const headers = { Authorization: `Bearer ${token}` }
+  async function suggest(message: string) {
+    const response = await sendJson(`${url}/genie/chat`, 'POST', { message }, headers)
+    assert.equal(response.status, 200)
+    const events = (await response.text()).trim().split('\n').map((line) => JSON.parse(line) as GenieEvent)
+    assert.ok(events.some((event) => event.type === 'tool' && event.name === 'search_restaurants'))
+    assert.ok(!events.some((event) => event.type === 'preview' || event.type === 'order'
+      || (event.type === 'tool' && event.name === 'add_to_cart')))
+    return events.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+  }
+
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-04-09T02:30:00Z') })
+  const breakfast = await suggest('What should I eat right now within 30 minutes under ₹250?')
+  assert.match(breakfast, /options for breakfast[\s\S]*Rava Upma/)
+  assert.doesNotMatch(breakfast, /Peanut Idli|Egg Dosa|Premium Paratha|Closed Kitchen|Slow Idli|Dal Makhani/)
+  assert.match(await suggest('Abhi kya khaun?'), /nashta ke liye yeh options hain/)
+
+  t.mock.timers.setTime(Date.parse('2026-04-09T14:30:00Z'))
+  const dinner = await suggest('What should I eat right now within 30 minutes under ₹250?')
+  assert.match(dinner, /options for dinner[\s\S]*Dal Makhani/)
+  assert.doesNotMatch(dinner, /Rava Upma/)
+  assert.match(await suggest('Suggest breakfast within 30 minutes'), /options for breakfast[\s\S]*Rava Upma/)
+  assert.match(await suggest('Suggest lunch under ₹90'), /couldn’t find a match for lunch[\s\S]*Rava Upma/)
+
+  const cartResponse = await fetch(`${url}/cart`, { headers })
+  assert.equal(cartResponse.status, 200)
+  assert.equal((await cartResponse.json()).cart.items.length, 0)
+})
+
 test('Hinglish checkout localizes replies and requires approval of each revised preview', async (t) => {
   const { db, url } = await startTestApp(t)
   const dish = {

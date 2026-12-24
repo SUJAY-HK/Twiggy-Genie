@@ -69,7 +69,7 @@ export async function planTurn(message: string, history: Message[], profile: Use
   const local = interpretRequest(message)
   const fallback = { intent: local, usage: { mode: 'local' } as const }
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY
-  if (!apiKey || ['quantity', 'swap', 'checkout', 'track', 'cancel'].includes(local.action)) return fallback
+  if (!apiKey || local.mealPeriod || ['quantity', 'swap', 'checkout', 'track', 'cancel'].includes(local.action)) return fallback
 
   const model = process.env.GENIE_MODEL || 'gemini-3.5-flash-lite'
   try {

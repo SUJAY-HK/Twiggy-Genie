@@ -1,5 +1,6 @@
 import { normalizeAllergens, rupeesSchema } from '../auth/profile.ts'
 import type { UserProfile } from '../auth/profile.ts'
+import type { MealPeriod } from '../catalog/meal-periods.ts'
 import { normalizeHinglish } from './hinglish.ts'
 
 export type Intent = {
@@ -7,6 +8,7 @@ export type Intent = {
   dishQuery?: string
   restaurantQuery?: string
   category?: 'dessert'
+  mealPeriod?: MealPeriod | 'now'
   cuisine?: string
   dishReference?: string
   quantity?: number
@@ -62,6 +64,15 @@ function dishQuery(text: string): string | undefined {
   return named?.replace(/\bbiryanis\b/g, 'biryani').replace(/\bcurries\b/g, 'curry').replace(/\b(dosa|momo|pizza|burger|thali|samosa|brownie)s\b/g, '$1')
 }
 
+function mealSuggestion(text: string): Intent['mealPeriod'] {
+  if (!/^(?:(?:can you |please )?(?:show|find|list|suggest|recommend)\b|what (?:should|can) i eat\b)/.test(text)) return
+  if (/\blate[- ]night\b/.test(text)) return 'late-night'
+  if (/\bsnacks?\b/.test(text)) return 'snack'
+  const meal = text.match(/\b(breakfast|lunch|dinner)\b/)?.[1]
+  if (meal === 'breakfast' || meal === 'lunch' || meal === 'dinner') return meal
+  if (/\b(?:right now|for now|for this time of day)\b/.test(text) || /^what (?:should|can) i eat\b/.test(text)) return 'now'
+}
+
 export function interpretRequest(message: string): Intent {
   const text = normalizeHinglish(message.toLowerCase().trim())
   const filters = explicitFilters(text)
@@ -78,10 +89,11 @@ export function interpretRequest(message: string): Intent {
   const removal = text.match(/^remove\s+(?:the\s+)?(.+?)[.!]?$/)
   if (removal) return { ...filters, action: 'quantity', dishReference: removal[1], quantity: 0 }
 
-  const restaurant = text.match(/(?<!\bfree )\bfrom\s+([a-z][a-z0-9 &'.-]+?)(?=,|\s+under\b|\s+within\b|\s+whatever\b|$)/)?.[1]?.trim().replace(/[.!?]+$/, '')
+  const restaurant = text.match(/(?<!\bfree )\bfrom\s+([a-z][a-z0-9 &'.-]+?)(?=,|\s+(?:under|within|whatever)\b|\s+for\s+(?:breakfast|lunch|dinner|snacks?|right now)\b|$)/)?.[1]?.trim().replace(/[.!?]+$/, '')
   const cuisine = text.match(/\b(south indian|north indian|chinese|italian|punjabi|continental|mexican|bengali|maharashtrian|mughlai|andhra|kerala)\b/)?.[1]
   const dish = dishQuery(text)
   const category = /\bdesserts?\b/.test(text) && !dish ? 'dessert' : undefined
+  const mealPeriod = !dish && !category ? mealSuggestion(text) : undefined
   const quantityMatch = text.match(new RegExp(`\\bfor\\s+${quantityWord}\\b`))
     ?? text.match(new RegExp(`^(?:(?:order|get|send|add)(?: me)? )?${quantityWord}\\s+[a-z]`))
   const quantity = numberFrom(quantityMatch?.[1])
@@ -89,6 +101,7 @@ export function interpretRequest(message: string): Intent {
     || /\b(?:show me|suggest|recommend) (?:some )?options\b/.test(text)
   const constrainedMeal = Object.keys(filters).length > 0
     && /\b(?:something|food|meal|lunch|dinner|breakfast|snack)\b/.test(text)
+  if (mealPeriod) return { ...filters, restaurantQuery: restaurant, cuisine, quantity, mealPeriod, action: 'browse' }
   if (dish || restaurant || cuisine || category || constrainedMeal) {
     return { ...filters, dishQuery: dish, restaurantQuery: restaurant, category, cuisine, quantity, action: browse ? 'browse' : 'order' }
   }
