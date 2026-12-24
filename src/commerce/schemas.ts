@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { allergensSchema, dietSchema, rupeesSchema } from '../auth/profile.ts'
+import { mealPeriods } from '../catalog/meal-periods.ts'
 
 export const restaurantIdSchema = z.string().regex(/^R\d+$/).max(32)
 export const dishIdSchema = z.string().regex(/^D\d+$/).max(32)
@@ -19,6 +20,7 @@ export const searchSchema = z.strictObject({
   dishQuery: z.string().trim().min(1).max(150).optional(),
   restaurantQuery: z.string().trim().min(1).max(150).optional(),
   category: z.literal('dessert').optional(),
+  mealPeriod: z.enum(mealPeriods).optional().describe('Filter dishes suitable for a meal or time of day.'),
   cuisine: z.string().trim().min(1).max(100).optional(),
   vegType: z.enum(['veg', 'egg', 'nonveg']).optional(),
   maxPrice: rupeesSchema.optional(),

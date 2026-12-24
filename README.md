@@ -104,6 +104,10 @@ Genie runs with a local interpreter by default. To enable Gemini intent recognit
 
 Try “₹300 ke andar kuch teekha chahiye, 30 minute mein, peanuts mat daalna, main vegetarian hoon”. If Genie finds an eligible item, send “isko do kar do” to update its quantity. Review the revised total, then reply “haan” to approve the active preview or “abhi nahi” to decline. A reply such as “haan, lekin do kar do” updates the quantity and asks for approval again. Genie replies in Roman-script Hinglish to Hinglish chat messages, including previews, budget warnings, and order receipts. This works with the local interpreter and when Gemini is configured. Cart and checkout labels are in English.
 
+### Time-of-day suggestions
+
+Ask “What should I eat right now?” or “Abhi kya khaun?” for recommendations based on the current time in India. Genie switches to breakfast at 5 am, lunch at 11 am, snacks at 3 pm, dinner at 7 pm, and late-night options at 11 pm. Ask for a meal directly to override the clock, for example “Suggest breakfast under ₹150 within 25 minutes.” Genie uses open restaurants in your city and applies your diet, allergens, and budget. If nothing fits that meal, it labels any alternatives that still meet your limits. Suggestions leave the cart untouched.
+
 ## Reproduce the live evals
 
 ### Review of the 22 misses

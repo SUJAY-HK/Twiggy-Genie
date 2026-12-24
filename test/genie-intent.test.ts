@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { interpretRequest } from '../src/genie/intent.ts'
+import { currentMealPeriod } from '../src/genie/mealtime.ts'
 import { combineIntent } from '../src/genie/model.ts'
+
+test('meal suggestions use Indian local time and preserve explicit ordering intent', () => {
+  for (const [utc, expected] of [
+    ['2026-04-08T23:29:00Z', 'late-night'],
+    ['2026-04-08T23:30:00Z', 'breakfast'],
+    ['2026-04-09T05:30:00Z', 'lunch'],
+    ['2026-04-09T09:30:00Z', 'snack'],
+    ['2026-04-09T13:30:00Z', 'dinner'],
+    ['2026-04-09T17:30:00Z', 'late-night'],
+  ]) assert.equal(currentMealPeriod(new Date(utc)), expected)
+
+  const breakfast = interpretRequest('suggest breakfast from Tadka Co under ₹150')
+  assert.equal(breakfast.action, 'browse')
+  assert.equal(breakfast.mealPeriod, 'breakfast')
+  assert.equal(breakfast.restaurantQuery, 'tadka co')
+  assert.equal(breakfast.maxTotal, 150)
+  assert.equal(interpretRequest('abhi kya khaun?').mealPeriod, 'now')
+  assert.equal(interpretRequest('order a vegetarian dinner under 350').action, 'order')
+  assert.equal(interpretRequest('show me paneer biryani for dinner').mealPeriod, undefined)
+})
 
 test('Hinglish ordering keeps explicit limits even when Gemini suggests a looser plan', () => {
   const message = '₹300 ke andar kuch teekha chahiye, 30 minute mein, moongfali mat daalna, main vegetarian hoon'

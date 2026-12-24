@@ -1,5 +1,6 @@
 import type { UserProfile } from '../auth/profile.ts'
 import { isDessert, nameTokens } from '../catalog/dish-names.ts'
+import { matchesMealPeriod } from '../catalog/meal-periods.ts'
 import type { SqlConnection } from '../db/database.ts'
 import { CommerceError, dishConflict, emptyConstraints, estimateEtaMinutes, mergeConstraints, toPaise } from './rules.ts'
 import type { Coordinates } from './rules.ts'
@@ -106,6 +107,7 @@ function matchingDishes(entries: CatalogueDish[], profile: UserProfile, origin: 
     if (!terms.every((term) => searchable.includes(term))) continue
     if (!containsNameTerms(entry.name, dishTerms) || !containsNameTerms(restaurant.name, restaurantTerms)) continue
     if (input.category === 'dessert' && !isDessert(entry.name)) continue
+    if (input.mealPeriod && !matchesMealPeriod(entry.name, input.mealPeriod)) continue
     const dish = dishSummary(entry, origin)
     if (dish.pricePaise > unitLimit || dish.pricePaise * input.quantity > totalLimit) continue
     if (constraints.maxEtaMinutes !== null && (dish.etaMinutes === null || dish.etaMinutes > constraints.maxEtaMinutes)) continue

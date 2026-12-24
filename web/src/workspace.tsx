@@ -10,6 +10,7 @@ const prompts = [
   ['Spicy under ₹300', 'Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian'],
   ['A Jain lunch', 'Show me Jain dishes under ₹350'],
   ['Something mild', 'Find a mild South Indian dish'],
+  ['What should I eat now?', 'What should I eat right now?'],
 ] as const
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 })
 const money = (paise: number) => inr.format(paise / 100)
