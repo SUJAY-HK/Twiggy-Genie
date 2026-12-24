@@ -80,7 +80,7 @@ Use a browser session cookie or an eval bearer token. The catalogue and cart use
 
 Cart edits can include `constraints` with `diet`, `allergens`, `maxTotal`, and `maxEtaMinutes`. These can tighten an existing cart's constraints. They reset once the cart is empty. A cart contains dishes from one restaurant.
 
-The saved budget applies to search and cart additions by default. Use `allowAboveBudget: true` on a cart edit or search to evaluate a higher amount. Placing that cart requires `acknowledgeAboveBudget: true`. Totals above ₹2,000 separately require `acknowledgeHighTotal: true`. Both flags are evaluated against the exact preview. An explicit `maxTotal` remains a hard limit.
+The saved budget applies to search and cart additions by default. Use `allowAboveBudget: true` on a cart edit or search to evaluate a higher amount. An existing item's quantity change can use `requestBudgetApproval: true` to draft a quote above the earlier cart limit. An explicit cap supplied with the current edit still applies. Placement above either budget requires `acknowledgeAboveBudget: true`. Totals above ₹2,000 separately require `acknowledgeHighTotal: true`. Both flags are evaluated against the exact preview.
 
 The five-minute confirmation is scoped to the owner and cart revision. Placement rechecks the latest diet, allergens, restaurant status, prices, and quote. Catalogue descriptions are never included in commerce responses.
 
@@ -95,6 +95,8 @@ The build also bundles Genie. The same HTTPS service serves the browser app at `
 ## Genie chat API
 
 `GET /api/genie` restores the user's conversation, cart, pending preview, and most recent Genie order. `POST /api/genie/chat` takes `{ "message": "..." }` and streams NDJSON events for actual MCP calls, cart changes, previews, and replies. Each turn uses a per-user MCP credential. Confirmation IDs stay on the server. Replying after a fresh preview advances the approval flow, with separate prompts when the total exceeds the saved budget or ₹2,000.
+
+Try “update the qty to 2 and place the order” with a single cart item. Genie shows the revised preview. If the edit raises the total above the budget, Genie shows the limit and new total together and asks for approval. Replying “yes” approves that amount and places the order, with an additional confirmation for totals above ₹2,000. The browser theme button remembers the light or dark preference locally.
 
 Genie runs with a local interpreter by default. To enable Gemini intent recognition, set `GOOGLE_GENERATIVE_AI_API_KEY` in your server environment. `GENIE_MODEL` can override `gemini-3.5-flash-lite`. This optional integration sends the latest message, recent chat, and relevant shopping profile and cart details to Google. Account credentials, bearer tokens, and saved delivery addresses stay on the server. Genie falls back to local interpretation if the provider is unavailable.
 

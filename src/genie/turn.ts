@@ -23,10 +23,17 @@ function quoteText(cart: Cart) {
   return `${items} from ${cart.restaurant?.name ?? 'your restaurant'} comes to ${money(cart.totalPaise)}${eta}.`
 }
 
-async function previewCart(call: CallTool, state: Thread, emit: (event: GenieEvent) => void) {
+function budgetQuestion(cart: Cart) {
+  const limit = Math.min(cart.profileBudgetPaise, cart.constraints.maxTotalPaise ?? Infinity)
+  return `This is above your ${money(limit)} budget. Would you like me to place the order at ${money(cart.totalPaise)}? Reply yes to approve.`
+}
+
+async function previewCart(call: CallTool, state: Thread, emit: (event: GenieEvent) => void, quantityChanged = false) {
   const preview = await call('preview_order')
-  state.pending = { preview, approval: 'confirm' }
+  const approval = quantityChanged && preview.cart.requiresAboveBudgetAcknowledgement ? 'budget' : 'confirm'
+  state.pending = { preview, approval }
   showPreview(state, emit)
+  if (approval === 'budget') return `${quoteText(preview.cart)}\n\n${budgetQuestion(preview.cart)}`
   return `${quoteText(preview.cart)}\n\nWould you like me to place this order? Reply yes to confirm this preview.`
 }
 
@@ -42,7 +49,7 @@ async function approve(call: CallTool, state: Thread, emit: (event: GenieEvent) 
   if (pending.approval === 'confirm' && cart.requiresAboveBudgetAcknowledgement) {
     pending.approval = 'budget'
     showPreview(state, emit)
-    return `This total of ${money(cart.totalPaise)} is above your saved ${money(cart.profileBudgetPaise)} budget. Do you approve the higher amount?`
+    return budgetQuestion(cart)
   }
   if (pending.approval !== 'high_total' && cart.requiresHighTotalAcknowledgement) {
     pending.approval = 'high_total'
@@ -63,7 +70,7 @@ async function approve(call: CallTool, state: Thread, emit: (event: GenieEvent) 
 
 function activeItem(cart: Cart, reference?: string) {
   const term = reference?.trim().toLowerCase()
-  if (!term || /^(?:it|this|that|this item|the item)$/.test(term)) {
+  if (!term || /^(?:it|this|that|this item|the item|(?:the )?(?:qty|quantity))$/.test(term)) {
     return cart.items.length === 1 ? cart.items[0] : undefined
   }
   const matching = cart.items.filter((item) => item.name.toLowerCase().includes(term))
@@ -112,11 +119,11 @@ async function editCart(
     if (intent.quantity === undefined) return `How many servings of ${item.name} would you like?`
     const edited = await call('add_to_cart', {
       dishId: item.dishId, mode: 'set', quantity: intent.quantity, constraints: cartFilters(intent),
-      allowAboveBudget,
+      allowAboveBudget: true, requestBudgetApproval: true,
     })
     if (edited.cart.items.length === 0) return 'I removed that dish. Your cart is empty.'
     if (edited.cart.issues.length) return 'I removed that dish. Review the remaining items before checkout.'
-    return previewCart(call, state, emit)
+    return previewCart(call, state, emit, true)
   }
 
   const restaurantId = cart.restaurant?.id

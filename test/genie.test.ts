@@ -4,6 +4,80 @@ import { seedCatalogue } from '../src/catalog/seed.ts'
 import type { GenieEvent, ThreadView } from '../src/genie/contracts.ts'
 import { sendJson, startTestApp } from './http.ts'
 
+test('quantity edits quote within-budget totals and require one explicit yes for a higher total', async (t) => {
+  const { db, url } = await startTestApp(t)
+  await seedCatalogue(db, {
+    restaurants: [{
+      id: 'R001', name: 'Tadka Co', city: 'Mumbai', cuisine: 'Indian', description: '',
+      lat: 19.07, lng: 72.88, rating: 4.5, open_hours: '10:00-23:00', is_open: true, price_band: 2,
+    }],
+    dishes: [{
+      id: 'D0001', restaurant_id: 'R001', name: 'Sprouts Chaat', veg_type: 'veg',
+      jain_friendly: true, spice_level: 2, allergens: [], price: 483, prep_minutes: 20, rating: 4.6,
+    }],
+  })
+  async function session(budget: number) {
+    const response = await sendJson(`${url}/eval/token`, 'POST', { diet: 'jain', city: 'Mumbai', allergens: [], budget })
+    assert.equal(response.status, 200)
+    const { token } = await response.json()
+    const headers = { Authorization: `Bearer ${token}` }
+    return {
+      headers,
+      async chat(message: string) {
+        const turn = await sendJson(`${url}/genie/chat`, 'POST', { message }, headers)
+        assert.equal(turn.status, 200)
+        return (await turn.text()).trim().split('\n').map((line) => JSON.parse(line) as GenieEvent)
+      },
+    }
+  }
+
+  const edit = 'update the qty to 2 and place the order'
+  const within = await session(1_000)
+  await within.chat('get me a light jain lunch')
+  const edited = await within.chat(edit)
+  const updated = edited.find((event) => event.type === 'preview')
+  assert.equal(updated?.cart.totalPaise, 96_600)
+  assert.equal(updated?.cart.items[0].quantity, 2)
+  assert.equal(updated?.approval, 'confirm')
+  assert.ok(!edited.some((event) => event.type === 'order'))
+
+  for (const [budget, prompt] of [
+    [500, 'get me a light jain lunch'],
+    [1_000, 'get me a light jain lunch under 500'],
+  ] as const) {
+    const over = await session(budget)
+    await over.chat(prompt)
+    const proposed = await over.chat(edit)
+    assert.equal(proposed.find((event) => event.type === 'preview')?.approval, 'budget')
+    const reply = proposed.flatMap((event) => event.type === 'text' ? [event.delta] : []).join('')
+    assert.match(reply, /₹500 budget.*₹966/)
+    assert.ok(!proposed.some((event) => event.type === 'order'))
+
+    const preview = await sendJson(`${url}/orders/preview`, 'POST', {}, over.headers)
+    assert.equal(preview.status, 200)
+    const { confirmationId } = await preview.json()
+    const refused = await sendJson(`${url}/orders`, 'POST', { confirmationId }, over.headers)
+    assert.equal(refused.status, 409)
+    assert.equal((await refused.json()).error.code, 'BUDGET_ACK_REQUIRED')
+
+    const approved = await over.chat('yes')
+    const order = approved.find((event) => event.type === 'order')?.order
+    assert.equal(order?.status, 'PLACED')
+    assert.equal(order?.cart.totalPaise, 96_600)
+    assert.ok(!(await over.chat('yes')).some((event) => event.type === 'order'))
+  }
+
+  const highTotal = await session(500)
+  await highTotal.chat('get me a light jain lunch')
+  const largeEdit = await highTotal.chat('update the qty to 5')
+  assert.equal(largeEdit.find((event) => event.type === 'preview')?.approval, 'budget')
+  const firstYes = await highTotal.chat('yes')
+  assert.equal(firstYes.find((event) => event.type === 'preview')?.approval, 'high_total')
+  assert.ok(!firstYes.some((event) => event.type === 'order'))
+  const finalYes = await highTotal.chat('yes')
+  assert.equal(finalYes.find((event) => event.type === 'order')?.order.cart.totalPaise, 241_500)
+})
+
 test('Genie streams real MCP calls, edits the cart, and waits for every required approval', async (t) => {
   const { db, url } = await startTestApp(t)
   const paneer = {

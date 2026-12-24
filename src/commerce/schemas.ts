@@ -41,6 +41,7 @@ export const cartMutationSchema = z.strictObject({
   replaceDishId: dishIdSchema.optional(),
   constraints: constraintsSchema.optional(),
   allowAboveBudget: z.boolean().default(false),
+  requestBudgetApproval: z.boolean().default(false),
 }).refine(
   ({ dishId, quantity, mode, replaceDishId }) => quantity === 0
     ? mode === 'set' && replaceDishId === undefined

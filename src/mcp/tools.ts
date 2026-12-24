@@ -51,7 +51,7 @@ export function createMcpServer(db: Database, user: { id: string, profile: UserP
 
   server.registerTool('add_to_cart', {
     title: 'Add or edit a cart item',
-    description: 'Add a dish using its catalogue ID. Use mode set for an absolute quantity, zero in set mode to remove, and replaceDishId for an atomic swap. Carry user-supplied diet, allergen, maxTotal (rupees), and ETA limits in constraints. Set allowAboveBudget only for a higher draft the user requested.',
+    description: 'Add a dish using its catalogue ID. Use mode set for an absolute quantity, zero in set mode to remove, and replaceDishId for an atomic swap. Carry user-supplied diet, allergen, maxTotal (rupees), and ETA limits in constraints. For a user-requested change to an existing quantity, requestBudgetApproval can draft a quote above the previous cart limit. Obtain explicit approval of the new total before placing it.',
     inputSchema: cartMutationSchema,
     outputSchema: cartOutput,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },

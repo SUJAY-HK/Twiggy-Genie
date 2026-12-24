@@ -72,7 +72,7 @@ export function interpretRequest(message: string): Intent {
   if (swap) {
     return { ...filters, action: 'swap', dishReference: swap[1].slice(0, 100), dishQuery: dishQuery(swap[2]) }
   }
-  const change = text.match(new RegExp(`\\b(?:make|change|set)\\s+(.+?)\\s+(?:(?:to|as)\\s+)?${quantityWord}\\b`))
+  const change = text.match(new RegExp(`\\b(?:make|change|set|update)\\s+(.+?)\\s+(?:(?:to|as)\\s+)?${quantityWord}\\b`))
   if (change) return { ...filters, action: 'quantity', dishReference: change[1].replace(/\s+to$/, ''), quantity: numberFrom(change[2]) }
   const removal = text.match(/^remove\s+(?:the\s+)?(.+?)[.!]?$/)
   if (removal) return { ...filters, action: 'quantity', dishReference: removal[1], quantity: 0 }

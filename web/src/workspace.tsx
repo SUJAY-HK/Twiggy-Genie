@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { Approval, Cart, GenieEvent, Message, Order, ThreadView } from '../../src/genie/contracts.ts'
 import { api, streamChat } from './api.ts'
 import type { User } from './api.ts'
@@ -83,7 +83,9 @@ function CartCard({ cart, busy, pending, onSend }: {
   </section>
 }
 
-export function Workspace({ user, onUser, onLogout }: { user: User; onUser: (user: User) => void; onLogout: () => void }) {
+export function Workspace({ user, onUser, onLogout, themeToggle }: {
+  user: User; onUser: (user: User) => void; onLogout: () => void; themeToggle: ReactNode
+}) {
   const [messages, setMessages] = useState<Message[]>([])
   const [cart, setCart] = useState<Cart | null>(null)
   const [order, setOrder] = useState<Order | null>(null)
@@ -188,7 +190,8 @@ export function Workspace({ user, onUser, onLogout }: { user: User; onUser: (use
     <header className="site-header">
       <Brand />
       <div className="header-actions">
-        <button className="profile-button" disabled={busy} onClick={() => setProfileOpen(true)}>{user.profile.city} <span aria-hidden="true">⌄</span></button>
+        <button className="profile-button" disabled={busy} onClick={() => setProfileOpen(true)}>{user.profile.city}<span className="city-chevron" aria-hidden="true" /></button>
+        {themeToggle}
         <button className="quiet" disabled={busy} onClick={onLogout}>Sign out</button>
       </div>
     </header>

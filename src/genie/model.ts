@@ -45,6 +45,7 @@ export function combineIntent(model: Intent, local: Intent, message: string): In
   if (local.diet && (!intent.diet || ranks[local.diet] < ranks[intent.diet])) intent.diet = local.diet
   if (local.allergens) intent.allergens = normalizeAllergens([...(intent.allergens ?? []), ...local.allergens])
   if (local.maxTotal !== undefined) intent.maxTotal = Math.min(local.maxTotal, intent.maxTotal ?? Infinity)
+  else if (!/\b(?:budget|spend|rupees?|inr)\b|₹/i.test(message)) intent.maxTotal = undefined
   if (local.maxEtaMinutes !== undefined) intent.maxEtaMinutes = Math.min(local.maxEtaMinutes, intent.maxEtaMinutes ?? Infinity)
   if (local.minSpiceLevel !== undefined) intent.minSpiceLevel = local.minSpiceLevel
   if (local.maxSpiceLevel !== undefined) intent.maxSpiceLevel = local.maxSpiceLevel

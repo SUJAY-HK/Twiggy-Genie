@@ -10,6 +10,7 @@ export type CartState = {
   revision: number
   constraints: CartConstraints
   quantities: Map<string, number>
+  requestBudgetApproval?: boolean
 }
 
 export async function lockProfile(connection: SqlConnection, userId: string) {
@@ -19,15 +20,17 @@ export async function lockProfile(connection: SqlConnection, userId: string) {
 }
 
 export async function loadCart(connection: SqlConnection, userId: string): Promise<CartState> {
-  const { rows: [cart] } = await connection.query<{ revision: number, constraints: CartConstraints }>(
+  const { rows: [cart] } = await connection.query<{ revision: number, constraints: CartConstraints & { requestBudgetApproval?: boolean } }>(
     'SELECT revision, constraints FROM carts WHERE user_id = $1', [userId],
   )
   const { rows: items } = await connection.query<{ dishId: string, quantity: number }>(`
     SELECT dish_id AS "dishId", quantity FROM cart_items WHERE user_id = $1 ORDER BY dish_id
   `, [userId])
+  const { requestBudgetApproval, ...constraints } = cart?.constraints ?? { ...emptyConstraints, requestBudgetApproval: undefined }
   return {
     revision: cart?.revision ?? 0,
-    constraints: cart?.constraints ?? emptyConstraints,
+    constraints,
+    requestBudgetApproval,
     quantities: new Map(items.map(({ dishId, quantity }) => [dishId, quantity])),
   }
 }
@@ -36,7 +39,9 @@ export async function saveCart(connection: SqlConnection, userId: string, state:
   await connection.query(`
     INSERT INTO carts (user_id, revision, constraints) VALUES ($1, $2, $3::jsonb)
     ON CONFLICT (user_id) DO UPDATE SET revision = EXCLUDED.revision, constraints = EXCLUDED.constraints
-  `, [userId, state.revision, JSON.stringify(state.constraints)])
+  `, [userId, state.revision, JSON.stringify({
+    ...state.constraints, ...(state.requestBudgetApproval ? { requestBudgetApproval: true } : {}),
+  })])
   await connection.query('DELETE FROM cart_items WHERE user_id = $1', [userId])
   if (state.quantities.size > 0) {
     await connection.query(`
@@ -87,7 +92,8 @@ export async function quoteCart(connection: SqlConnection, profile: UserProfile,
   const etaMinutes = origin && restaurant
     ? estimateEtaMinutes(origin, restaurant, Math.max(...entries.map((entry) => entry.prepMinutes)))
     : null
-  if (constraints.maxTotalPaise !== null && totalPaise > constraints.maxTotalPaise) {
+  const exceedsRequestLimit = constraints.maxTotalPaise !== null && totalPaise > constraints.maxTotalPaise
+  if (exceedsRequestLimit && !state.requestBudgetApproval) {
     issues.push({ code: 'BUDGET_LIMIT_EXCEEDED', message: 'The cart exceeds the requested total.' })
   }
   if (constraints.maxEtaMinutes !== null && (etaMinutes === null || etaMinutes > constraints.maxEtaMinutes)) {
@@ -100,7 +106,7 @@ export async function quoteCart(connection: SqlConnection, profile: UserProfile,
     restaurant: restaurant ? { id: restaurant.id, name: restaurant.name, city: restaurant.city } : null,
     destination: { city: profile.city, address: profile.address },
     items, totalPaise, etaMinutes, constraints, profileBudgetPaise,
-    requiresAboveBudgetAcknowledgement: totalPaise > profileBudgetPaise,
+    requiresAboveBudgetAcknowledgement: totalPaise > profileBudgetPaise || (exceedsRequestLimit && state.requestBudgetApproval === true),
     requiresHighTotalAcknowledgement: totalPaise > 200_000,
     issues,
   }
@@ -136,12 +142,17 @@ export async function addToCart(db: Database, userId: string, input: CartMutatio
     }
     if (quantity > 0) quantities.set(input.dishId, quantity)
 
+    const requestedLimit = current.constraints.maxTotalPaise
     const state = {
       revision: current.revision + 1,
       constraints: quantities.size === 0 ? emptyConstraints : mergeConstraints(current.constraints, input.constraints),
       quantities,
+      requestBudgetApproval: input.requestBudgetApproval && input.mode === 'set' && !input.replaceDishId
+        && previousQuantity > 0 && quantity > 0 && quantity !== previousQuantity
+        && input.constraints?.maxTotal === undefined && requestedLimit !== null,
     }
     const quote = await quoteCart(tx, profile, state, true)
+    state.requestBudgetApproval &&= requestedLimit !== null && quote.totalPaise > requestedLimit
     if (quantity > 0) {
       requireValidQuote(quote)
       if (quote.requiresAboveBudgetAcknowledgement && !input.allowAboveBudget) {
