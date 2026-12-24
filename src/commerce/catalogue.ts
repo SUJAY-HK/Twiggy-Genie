@@ -3,7 +3,7 @@ import { isDessert, nameTokens } from '../catalog/dish-names.ts'
 import { matchesMealPeriod } from '../catalog/meal-periods.ts'
 import type { SqlConnection } from '../db/database.ts'
 import { CommerceError, dishConflict, emptyConstraints, estimateEtaMinutes, mergeConstraints, toPaise } from './rules.ts'
-import type { Coordinates } from './rules.ts'
+import type { CartConstraints, Coordinates } from './rules.ts'
 import type { SearchInput } from './schemas.ts'
 
 type Restaurant = {
@@ -87,8 +87,8 @@ function containsNameTerms(name: string, terms: string[]) {
   return terms.every((term) => words.includes(term))
 }
 
-function matchingDishes(entries: CatalogueDish[], profile: UserProfile, origin: Coordinates | null, input: SearchInput) {
-  const constraints = mergeConstraints(emptyConstraints, input)
+function matchingDishes(entries: CatalogueDish[], profile: UserProfile, origin: Coordinates | null, input: SearchInput, required = emptyConstraints) {
+  const constraints = mergeConstraints(required, input)
   const terms = input.query?.toLowerCase().split(/\s+/) ?? []
   const dishTerms = nameTokens(input.dishQuery ?? '')
   const restaurantTerms = nameTokens(input.restaurantQuery ?? '')
@@ -135,7 +135,7 @@ export async function searchRestaurants(db: SqlConnection, profile: UserProfile,
   return [...groups.values()]
 }
 
-export async function getMenu(db: SqlConnection, profile: UserProfile, restaurantId: string, input: SearchInput) {
+export async function getMenu(db: SqlConnection, profile: UserProfile, restaurantId: string, input: SearchInput, required?: CartConstraints) {
   const { rows: [restaurant] } = await db.query<Restaurant>(`
     SELECT ${restaurantColumns} FROM restaurants AS r WHERE r.id = $1
   `, [restaurantId])
@@ -146,6 +146,6 @@ export async function getMenu(db: SqlConnection, profile: UserProfile, restauran
   return {
     restaurant: restaurantSummary(restaurant),
     canOrder: nearby && restaurant.isOpen,
-    dishes: matchingDishes(entries, profile, origin, input).slice(0, input.limit ?? 50).map(({ dish }) => dish),
+    dishes: matchingDishes(entries, profile, origin, input, required).slice(0, input.limit ?? 50).map(({ dish }) => dish),
   }
 }

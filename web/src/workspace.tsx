@@ -4,6 +4,7 @@ import type { Approval, Cart, GenieEvent, Message, Order, ThreadView } from '../
 import { api, streamChat } from './api.ts'
 import type { User } from './api.ts'
 import { Brand, dietLabels, ProfileDialog } from './account.tsx'
+import { GroupOrders } from './groups.tsx'
 import { useVoiceInput } from './voice-input.ts'
 import { useVoiceOutput } from './voice-output.ts'
 
@@ -202,6 +203,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
     <header className="site-header">
       <Brand />
       <div className="header-actions">
+        <GroupOrders key={user.id} userId={user.id} city={user.profile.city} />
         <button className="profile-button" disabled={busy} onClick={() => setProfileOpen(true)}>{user.profile.city}<span className="city-chevron" aria-hidden="true" /></button>
         {themeToggle}
         <button className="quiet" disabled={busy} onClick={onLogout}>Sign out</button>

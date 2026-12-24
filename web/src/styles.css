@@ -161,6 +161,30 @@ input, select { width: 100%; min-width: 0; padding: 10px 11px; border-radius: 9p
 .profile-dialog { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 23px; width: min(460px, calc(100% - 26px)); }
 .profile-dialog::backdrop { background: #18150f70; }
 .dialog-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 15px; }
+.group-dialog { width: min(620px, calc(100% - 26px)); max-height: calc(100dvh - 36px); overflow-y: auto; }
+.group-button { position: relative; }
+.group-badge { display: grid; place-items: center; min-width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--accent); color: var(--paper); font-size: .85em; }
+.group-sections { display: grid; gap: 16px; }
+.group-sections section { border-top: 1px solid var(--line); padding-top: 12px; }
+.group-sections h3 { margin: 0 0 5px; }
+.group-note { color: var(--muted); font-size: .86rem; margin: 4px 0; }
+.group-back { margin-bottom: 8px; padding-left: 0; }
+.group-row, .group-actions, .group-share { display: flex; align-items: center; gap: 8px; }
+.group-row { justify-content: space-between; padding: 6px 0; min-width: 0; }
+.group-actions { flex-wrap: wrap; }
+.group-section-head { padding-top: 0; }
+.group-list-item { width: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; margin: 6px 0; color: var(--ink); background: var(--paper); text-align: left; }
+.group-list-item:hover { background: var(--warm); }
+.group-list-item span { color: var(--muted); font-size: .86rem; }
+.group-menu { max-height: 255px; overflow-y: auto; padding-right: 5px; }
+.group-menu .group-row + .group-row { border-top: 1px solid var(--line); }
+.group-dialog .group-invite-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 7px; }
+.group-share input { flex: 1 1 auto; min-width: 0; }
+.group-total { border-top: 1px solid var(--line); }
+.group-checkout { display: grid; gap: 8px; }
+.group-checkout label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.group-checkout input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+.group-order-status { color: var(--leaf); font-weight: 650; margin-top: 8px; }
 
 [data-theme="dark"] .brand-mark,
 [data-theme="dark"] .primary { background: var(--rust-fill); }
@@ -203,7 +227,7 @@ input, select { width: 100%; min-width: 0; padding: 10px 11px; border-radius: 9p
   .brand-mark { width: 31px; height: 31px; font-size: 18px; border-radius: 9px; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .site-header { height: auto; min-height: 67px; flex-wrap: wrap; padding-block: 10px; gap: 6px; }
   .profile-button { padding-inline: 9px; }
 }

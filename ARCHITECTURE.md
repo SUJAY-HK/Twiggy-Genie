@@ -64,6 +64,12 @@ The confirmation ID lives in code because the checkout service must enforce appr
 
 The simulator derives status from persisted time. Orders start at `PLACED` and progress to `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, and `DELIVERED` after 8, 20, 40, and 65 seconds. An order owner can cancel before it goes out for delivery.
 
+## Group orders
+
+The dashboard polls for pending invitations and refreshes the open shared cart. Invites are tied to a registered recipient and expire after ten minutes using the database clock. An accepted invite creates a membership. Members can change their own contributions. The host can remove contributions and controls checkout. Shared carts use one restaurant and deliver to the host. The group menu and checkout apply the strictest diet and the combined allergens across current profiles.
+
+Group mutations lock the group row. Item and membership changes advance its revision. The host uses the same five-minute commerce confirmation as personal checkout, scoped to the group and its exact quote. Consuming the confirmation, creating the order, and closing the group happen in one transaction. Members see the simulated order status from the dashboard. Personal carts are stored separately.
+
 ## Running and reviewing
 
 [render.yaml](render.yaml) defines the web service, private database connection, build, and health check. The build compiles the browser app and fetches the public dataset. Startup applies migrations and seeds the catalogue. The Gemini key is set in the hosting environment. The [README](README.md) documents local startup, the grader token request, MCP Inspector, and the live eval run.

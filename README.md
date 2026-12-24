@@ -116,6 +116,13 @@ Dictation uses the browser’s speech service with the Indian English locale. Th
 
 Turn on **Spoken replies** to hear completed replies. Playback uses `gemini-3.8-flash-lite-tts` with `en-in-advisor-3` for Indian English and `hi-in-assistant-2` for Hindi. The app sends a Devanagari pronunciation version of Hinglish replies and keeps the Roman Hinglish chat display. This uses the existing server-side `GOOGLE_GENERATIVE_AI_API_KEY` on Render. The speech API accepts only the signed-in user's latest saved Genie reply and sends only its narration text to Google. Starting the microphone stops playback. **Read latest reply** can replay the audio without another provider call while that reply is cached in the current browser session. If speech is unavailable, the reply remains readable and checkout still works. [Gemini speech API](https://aistudio.google.com/docs/speech-generation) · [Gemini pricing and free-tier data use](https://aistudio.google.com/docs/pricing#gemini-3.8-flash-lite-tts)
 
+### Group orders
+
+1. Sign in as the host, open **Groups**, choose **Start a group**, and select one restaurant in your delivery city.
+2. Invite a friend using the email on their Twiggy account. They can open **Groups** to see the invite and choose **Join** or **Decline**. You can also copy the invite link and share it with that friend. The invite is tied to their account and expires in 10 minutes.
+3. Both users can add and edit their own dishes in the shared cart. The menu uses the strictest diet and all allergies in the group. If joining or changing a profile makes an existing dish incompatible, remove it before checking out.
+4. The host reviews the shared total and places the order for delivery to the host. An edit after the preview requires a fresh review. Members can see the order status in **Groups**, and their personal carts are kept separate.
+
 ## Reproduce the live evals
 
 ### Review of the 22 misses
