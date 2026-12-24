@@ -114,7 +114,7 @@ Select the microphone in the chat composer, allow microphone access when prompte
 
 Dictation uses the browser’s speech service with the Indian English locale. The browser may process microphone audio through its recognition provider. Twiggy receives the transcript when you send it. You can type instead if dictation is unavailable. [Browser dictation compatibility](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility)
 
-Turn on **Spoken replies** to hear Genie read completed replies, or use **Read latest reply** to replay one. Playback uses an on-device English voice and prefers Indian English when available. Starting the microphone stops playback.
+Turn on **Spoken replies** to hear Genie read completed replies, or use **Read latest reply** to replay one. English replies use an on-device English (India) voice. Hinglish replies use an on-device Hindi (India) voice and a Devanagari pronunciation version of the reply, while the chat still shows Roman Hinglish. If the required voice is missing, add it in your device’s speech settings and retry. Starting the microphone stops playback.
 
 ## Reproduce the live evals
 

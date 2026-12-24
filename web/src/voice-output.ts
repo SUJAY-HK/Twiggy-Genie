@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { selectIndianVoice, spokenReplyText } from './voice-language.ts'
+import type { VoiceLocale } from './voice-language.ts'
 
 export function useVoiceOutput() {
   const synth = window.speechSynthesis
@@ -28,19 +30,19 @@ export function useVoiceOutput() {
     else synth.getVoices()
   }
 
-  function speak(text: string) {
+  function speak(text: string, locale: VoiceLocale) {
     if (!supported || !enabledRef.current || !text.trim()) return
     stop()
-    const voices = synth.getVoices().filter((voice) => voice.localService && /^en(?:-|$)/i.test(voice.lang))
-    const voice = voices.find((voice) => voice.lang.toLowerCase() === 'en-in') ?? voices[0]
+    const voice = selectIndianVoice(synth.getVoices(), locale)
     if (!voice) {
-      setMessage('No on-device English voice is available. You can still read Genie’s reply.')
+      const language = locale === 'hi-IN' ? 'Hindi (India)' : 'English (India)'
+      setMessage(`No on-device ${language} voice is available. Add one in your device’s speech settings, then try Read latest reply.`)
       return
     }
     setMessage('')
-    const utterance = new SpeechSynthesisUtterance(text)
+    const utterance = new SpeechSynthesisUtterance(spokenReplyText(text, locale))
     utterance.voice = voice
-    utterance.lang = voice.lang
+    utterance.lang = locale
     utterance.onend = () => { if (current.current === utterance) current.current = null }
     utterance.onerror = () => {
       if (current.current !== utterance) return
