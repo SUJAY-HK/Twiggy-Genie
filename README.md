@@ -108,6 +108,14 @@ Try “₹300 ke andar kuch teekha chahiye, 30 minute mein, peanuts mat daalna, 
 
 Ask “What should I eat right now?” or “Abhi kya khaun?” for recommendations based on the current time in India. Genie switches to breakfast at 5 am, lunch at 11 am, snacks at 3 pm, dinner at 7 pm, and late-night options at 11 pm. Ask for a meal directly to override the clock, for example “Suggest breakfast under ₹150 within 25 minutes.” Genie uses open restaurants in your city and applies your diet, allergens, and budget. If nothing fits that meal, it labels any alternatives that still meet your limits. Suggestions leave the cart untouched.
 
+### Voice ordering
+
+Select the microphone in the chat composer, allow microphone access when prompted, and speak your request. Review and edit the transcript before pressing Send. Genie uses the same checkout flow as typed messages. You can dictate a quantity change or a confirmation and send it after reviewing the transcript.
+
+Dictation uses the browser’s speech service with the Indian English locale. The browser may process microphone audio through its recognition provider. Twiggy receives the transcript when you send it. You can type instead if dictation is unavailable. [Browser dictation compatibility](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition#browser_compatibility)
+
+Turn on **Spoken replies** to hear Genie read completed replies, or use **Read latest reply** to replay one. Playback uses an on-device English voice and prefers Indian English when available. Starting the microphone stops playback.
+
 ## Reproduce the live evals
 
 ### Review of the 22 misses

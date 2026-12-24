@@ -4,6 +4,8 @@ import type { Approval, Cart, GenieEvent, Message, Order, ThreadView } from '../
 import { api, streamChat } from './api.ts'
 import type { User } from './api.ts'
 import { Brand, dietLabels, ProfileDialog } from './account.tsx'
+import { useVoiceInput } from './voice-input.ts'
+import { useVoiceOutput } from './voice-output.ts'
 
 type Trace = Extract<GenieEvent, { type: 'tool' }>
 const prompts = [
@@ -99,6 +101,9 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
   const [profileOpen, setProfileOpen] = useState(false)
   const [error, setError] = useState('')
   const scrollEnd = useRef<HTMLDivElement>(null)
+  const voice = useVoiceInput()
+  const spoken = useVoiceOutput()
+  const lastReply = messages.findLast((message) => message.role === 'assistant')?.text
 
   function loadView(view: ThreadView) {
     setMessages(view.messages)
@@ -151,6 +156,8 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
   async function send(message: string) {
     const text = message.trim()
     if (!text || busy || !ready) return
+    voice.discard()
+    spoken.stop()
     setBusy(true)
     setDraft('')
     setReply('')
@@ -173,7 +180,10 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
           case 'done': if (!event.approval) setPending(null); break
         }
       })
-      if (answer) setMessages((current) => [...current, { role: 'assistant', text: answer }])
+      if (answer) {
+        setMessages((current) => [...current, { role: 'assistant', text: answer }])
+        spoken.speak(answer)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Couldn’t get a reply from Genie.')
     } finally {
@@ -184,6 +194,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (voice.listening) return
     void send(draft)
   }
 
@@ -220,7 +231,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
         <form className="composer" onSubmit={submit}>
           {error && <div className="composer-error" role="alert"><span>{error}</span><button type="button" className="quiet" onClick={() => void reload()}>Refresh</button></div>}
           <div className="composer-input">
-            <textarea aria-label="Message Genie" rows={2} maxLength={2_000} value={draft}
+            <textarea aria-label="Message Genie" rows={2} maxLength={2_000} value={draft} readOnly={voice.listening}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -229,8 +240,23 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
                 }
               }}
               placeholder="Anything you’re craving?" />
-            <button type="submit" className="primary" disabled={!ready || busy || !draft.trim()}>Send <span aria-hidden="true">↑</span></button>
+            <button type="button" className="voice-button" disabled={!voice.supported || busy || !ready}
+              aria-label={voice.listening ? 'Stop dictation' : 'Start dictation'} aria-pressed={voice.listening}
+              aria-describedby="voice-status" onClick={() => { spoken.stop(); voice.toggle(draft, setDraft) }}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6" />
+              </svg>
+            </button>
+            <button type="submit" className="primary" disabled={!ready || busy || voice.listening || !draft.trim()}>Send <span aria-hidden="true">↑</span></button>
           </div>
+          <div className="voice-controls">
+            <p className="voice-status" id="voice-status" role="status">{voice.message || (voice.supported
+              ? 'Dictation uses your browser’s speech service.' : 'Dictation is unavailable in this browser.')}</p>
+            {spoken.supported && <button type="button" className="quiet voice-option" aria-pressed={spoken.enabled} onClick={spoken.toggle}>Spoken replies</button>}
+            {spoken.enabled && lastReply && <button type="button" className="quiet voice-option" disabled={voice.listening || busy} onClick={() => spoken.speak(lastReply)}>Read latest reply</button>}
+          </div>
+          {spoken.message && <p className="voice-status" role="status">{spoken.message}</p>}
         </form>
       </section>
       <aside className="sidebar" aria-label="Order summary">

@@ -124,6 +124,13 @@ input, select { width: 100%; min-width: 0; padding: 10px 11px; border-radius: 9p
 .composer textarea { border: 0; outline: none; background: transparent; resize: vertical; width: 100%; min-height: 44px; max-height: 135px; padding: 9px; color: var(--ink); }
 .composer-input button { white-space: nowrap; }
 .composer-input button span { margin-left: 4px; }
+.voice-button { display: grid; place-items: center; flex: 0 0 43px; height: 43px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--accent); }
+.voice-button:hover:not(:disabled), .voice-button[aria-pressed="true"] { background: var(--warm); border-color: var(--accent); }
+.voice-status { margin: 6px 2px 0; color: var(--muted); font-size: .8rem; }
+.voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; }
+.voice-controls .voice-status { flex: 1 1 210px; margin: 0 2px; }
+.voice-option { font-size: .8rem; padding: 5px 8px; }
+.voice-option[aria-pressed="true"] { color: var(--accent); background: var(--warm); }
 .composer-error { display: flex; gap: 12px; align-items: center; color: var(--accent); font-size: .86rem; padding-bottom: 6px; }
 
 .sidebar { display: grid; gap: 16px; }
