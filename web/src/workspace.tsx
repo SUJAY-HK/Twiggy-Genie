@@ -5,7 +5,6 @@ import { api, streamChat } from './api.ts'
 import type { User } from './api.ts'
 import { Brand, dietLabels, ProfileDialog } from './account.tsx'
 import { useVoiceInput } from './voice-input.ts'
-import { replyVoiceLocale } from './voice-language.ts'
 import { useVoiceOutput } from './voice-output.ts'
 
 type Trace = Extract<GenieEvent, { type: 'tool' }>
@@ -104,9 +103,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
   const scrollEnd = useRef<HTMLDivElement>(null)
   const voice = useVoiceInput()
   const spoken = useVoiceOutput()
-  const lastReplyIndex = messages.findLastIndex((message) => message.role === 'assistant')
-  const lastReply = messages[lastReplyIndex]?.text
-  const lastReplyPrompt = messages[lastReplyIndex - 1]?.text ?? ''
+  const lastReply = messages.findLast((message) => message.role === 'assistant')?.text
 
   function loadView(view: ThreadView) {
     setMessages(view.messages)
@@ -185,7 +182,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
       })
       if (answer) {
         setMessages((current) => [...current, { role: 'assistant', text: answer }])
-        spoken.speak(answer, replyVoiceLocale(text))
+        void spoken.speak(answer)
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Couldn’t get a reply from Genie.')
@@ -256,9 +253,10 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
           <div className="voice-controls">
             <p className="voice-status" id="voice-status" role="status">{voice.message || (voice.supported
               ? 'Dictation uses your browser’s speech service.' : 'Dictation is unavailable in this browser.')}</p>
-            {spoken.supported && <button type="button" className="quiet voice-option" aria-pressed={spoken.enabled} onClick={spoken.toggle}>Spoken replies</button>}
-            {spoken.enabled && lastReply && <button type="button" className="quiet voice-option" disabled={voice.listening || busy} onClick={() => spoken.speak(lastReply, replyVoiceLocale(lastReplyPrompt))}>Read latest reply</button>}
+            <button type="button" className="quiet voice-option" aria-pressed={spoken.enabled} aria-describedby="spoken-reply-provider" onClick={spoken.toggle}>Spoken replies</button>
+            {spoken.enabled && lastReply && <button type="button" className="quiet voice-option" disabled={voice.listening || busy} onClick={() => void spoken.speak(lastReply)}>Read latest reply</button>}
           </div>
+          <p className="voice-status" id="spoken-reply-provider" hidden={!spoken.enabled}>Genie sends the reply text to Google Gemini for playback.</p>
           {spoken.message && <p className="voice-status" role="status">{spoken.message}</p>}
         </form>
       </section>

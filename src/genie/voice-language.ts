@@ -1,15 +1,9 @@
-import { isHinglish } from '../../src/genie/hinglish.ts'
+import { isHinglish } from './hinglish.ts'
 
 export type VoiceLocale = 'en-IN' | 'hi-IN'
 
 export function replyVoiceLocale(userMessage: string): VoiceLocale {
   return isHinglish(userMessage) ? 'hi-IN' : 'en-IN'
-}
-
-export function selectIndianVoice<T extends Pick<SpeechSynthesisVoice, 'lang' | 'localService'>>(
-  voices: readonly T[], locale: VoiceLocale,
-): T | undefined {
-  return voices.find((voice) => voice.localService && voice.lang.replaceAll('_', '-').toLowerCase() === locale.toLowerCase())
 }
 
 // Pronunciations for Genie's Roman Hindi reply templates and common catalogue names.
