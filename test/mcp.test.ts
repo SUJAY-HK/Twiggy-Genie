@@ -85,8 +85,9 @@ test('Streamable HTTP exposes eight typed commerce tools and scopes every call t
   assert.equal(added.cart.totalPaise, 25_000)
   assert.deepEqual(cartOutput.parse(await call(client, 'view_cart')), added)
 
+  const address = { line: 'Test delivery address' }
   const signup = await sendJson(`${url}/auth/signup`, 'POST', {
-    email: 'external@example.com', password: 'test-only passphrase', profile,
+    email: 'external@example.com', password: 'test-only passphrase', profile: { ...profile, address },
   })
   assert.equal(signup.status, 201)
   const cookie = signup.headers.get('set-cookie')?.split(';')[0]
@@ -97,9 +98,10 @@ test('Streamable HTTP exposes eight typed commerce tools and scopes every call t
   const external = await connectClient(mcpUrl, (await browserGrant.json()).token)
   t.after(() => external.close())
   assert.deepEqual(cartOutput.parse(await call(external, 'view_cart')).cart.items, [])
-  await call(external, 'add_to_cart', { dishId: dish.id })
+  const externalCart = cartOutput.parse(await call(external, 'add_to_cart', { dishId: dish.id }))
+  assert.deepEqual(externalCart.cart.destination, { city: 'Bengaluru', address })
   const browserCart = await fetch(`${url}/cart`, { headers: { Cookie: cookie } })
-  assert.deepEqual(cartOutput.parse(await browserCart.json()), added)
+  assert.deepEqual(cartOutput.parse(await browserCart.json()), externalCart)
 
   const expired = previewOutput.parse(await call(client, 'preview_order'))
   await db.query("UPDATE order_previews SET expires_at = now() - interval '1 second' WHERE id = $1", [expired.confirmationId])

@@ -36,7 +36,7 @@ Run `npm run db:migrate` before starting the updated server. The account API use
 | `GET /api/profile` | Send the session cookie or an eval bearer token. Returns `{ "user": { "id": ..., "email": ..., "profile": ... } }`. |
 | `PATCH /api/profile` | Send the session cookie and the profile fields to update. Returns the updated user. |
 
-Sign-up accepts passwords of 12–128 characters and requires a profile with `diet`, `allergens`, `city`, and `budget` in rupees. The supported diets are `veg`, `jain`, `eggetarian`, and `nonveg`. An optional address has a `line` and optional `coordinates` with `lat` and `lng`. Use `address: null` to clear it. Changing the city clears the old address unless the request also supplies a replacement.
+Sign-up accepts passwords of 12–128 characters and requires a profile with `diet`, `allergens`, `city`, `budget` in rupees, and a delivery `address` with a `line`. Optional `coordinates` can include `lat` and `lng`. The supported diets are `veg`, `jain`, `eggetarian`, and `nonveg`. Existing accounts with missing addresses get a labeled city-centre sample address they can edit in their profile. Updating the city without a new address also sets a sample address for the new city.
 
 Browser sessions last seven days and use an HTTP-only cookie with `SameSite=Lax` and `Secure` in production. Passwords use scrypt. The database stores token digests. The unauthenticated account and eval routes use per-IP rate limits for the single-service deployment. Set `TRUST_PROXY_HOPS` to match the trusted ingress path when deploying behind a proxy.
 
@@ -119,9 +119,9 @@ Turn on **Spoken replies** to hear completed replies. Playback uses `gemini-3.8-
 ### Group orders
 
 1. Sign in as the host, open **Groups**, choose **Start a group**, and select one restaurant in your delivery city.
-2. Invite a friend using the email on their Twiggy account. They can open **Groups** to see the invite and choose **Join** or **Decline**. You can also copy the invite link and share it with that friend. The invite is tied to their account and expires in 10 minutes.
+2. Invite a friend using the email on their Twiggy account. The dashboard invitation and shareable link show the host’s saved delivery address and city. Same-city guests can join directly. Guests whose profile city differs see a warning and can choose **Join anyway** or **Go back**. The invite is tied to the recipient and expires in 10 minutes.
 3. Both users can add and edit their own dishes in the shared cart. The menu uses the strictest diet and all allergies in the group. If joining or changing a profile makes an existing dish incompatible, remove it before checking out.
-4. The host reviews the shared total and places the order for delivery to the host. An edit after the preview requires a fresh review. Members can see the order status in **Groups**, and their personal carts are kept separate.
+4. The host reviews the shared total and places the order. Delivery uses the host’s address saved when the group was started. An edit to the cart after the preview requires a fresh review. Members can see the address and order status in **Groups**, and their personal carts are kept separate.
 
 ## Reproduce the live evals
 

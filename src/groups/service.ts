@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { loadProfileForUpdate } from '../auth/accounts.ts'
+import { sampleAddress } from '../auth/profile.ts'
 import type { UserProfile } from '../auth/profile.ts'
 import { lockProfile, quoteCart, requireValidQuote } from '../commerce/cart.ts'
 import { getMenu, loadDishes } from '../commerce/catalogue.ts'
@@ -9,7 +10,12 @@ import { searchSchema } from '../commerce/schemas.ts'
 import type { PlaceOrderInput } from '../commerce/schemas.ts'
 import type { Database, SqlConnection } from '../db/database.ts'
 
-type Group = { id: string, host_id: string, restaurant_id: string, revision: number, closed_at: Date | null, order_id: string | null }
+type Group = {
+  id: string, host_id: string, restaurant_id: string, revision: number, closed_at: Date | null, order_id: string | null,
+  delivery_city: UserProfile['city'], delivery_address: NonNullable<UserProfile['address']>,
+}
+type InviteDestination = { deliveryCity: string, deliveryAddress: string }
+type InviteSummary = InviteDestination & { groupId: string, restaurant: string, host: string, expiresAt: Date }
 const maxMembers = 10
 
 export function groupDashboard(db: SqlConnection, userId: string) {
@@ -22,8 +28,9 @@ export function groupDashboard(db: SqlConnection, userId: string) {
       JOIN restaurants r ON r.id = g.restaurant_id JOIN users u ON u.id = g.host_id
       WHERE m.user_id = $1 ORDER BY g.created_at DESC LIMIT 30
     `, [userId]),
-    db.query<{ id: string, groupId: string, restaurant: string, host: string, expiresAt: Date }>(`
+    db.query<InviteSummary & { id: string }>(`
       SELECT i.id, i.group_id AS "groupId", r.name AS restaurant,
+        g.delivery_city AS "deliveryCity", g.delivery_address ->> 'line' AS "deliveryAddress",
         COALESCE(split_part(u.email, '@', 1), 'Host') AS host, i.expires_at AS "expiresAt"
       FROM group_invites i JOIN group_orders g ON g.id = i.group_id
       JOIN restaurants r ON r.id = g.restaurant_id JOIN users u ON u.id = g.host_id
@@ -80,7 +87,8 @@ async function membersAndCart(tx: SqlConnection, group: Group) {
   `, [group.id])
   const quantities = new Map<string, number>()
   for (const line of contributions) quantities.set(line.dishId, (quantities.get(line.dishId) ?? 0) + line.quantity)
-  return { profile: hostProfile, members, contributions, state: { revision: group.revision, constraints, quantities } }
+  const profile = { ...hostProfile, city: group.delivery_city, address: group.delivery_address }
+  return { profile, members, contributions, state: { revision: group.revision, constraints, quantities } }
 }
 
 export async function createGroup(db: Database, userId: string, restaurantId: string) {
@@ -91,7 +99,10 @@ export async function createGroup(db: Database, userId: string, restaurantId: st
       throw new CommerceError('GROUP_RESTAURANT_UNAVAILABLE', 'Choose an open restaurant in your delivery city.')
     }
     const id = randomUUID()
-    await tx.query('INSERT INTO group_orders (id, host_id, restaurant_id) VALUES ($1, $2, $3)', [id, userId, restaurantId])
+    await tx.query(`
+      INSERT INTO group_orders (id, host_id, restaurant_id, delivery_city, delivery_address)
+      VALUES ($1, $2, $3, $4, $5::jsonb)
+    `, [id, userId, restaurantId, profile.city, JSON.stringify(profile.address ?? sampleAddress(profile.city))])
     await tx.query('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)', [id, userId])
     return { id }
   })
@@ -118,10 +129,9 @@ export async function inviteToGroup(db: Database, userId: string, groupId: strin
 }
 
 async function inviteFor(db: SqlConnection, userId: string, inviteId: string) {
-  const { rows: [invite] } = await db.query<{
-    groupId: string, response: string | null, expired: boolean, expiresAt: Date, restaurant: string, host: string,
-  }>(`
+  const { rows: [invite] } = await db.query<InviteSummary & { response: string | null, expired: boolean }>(`
     SELECT i.group_id AS "groupId", i.response, i.expires_at <= clock_timestamp() AS expired,
+      g.delivery_city AS "deliveryCity", g.delivery_address ->> 'line' AS "deliveryAddress",
       i.expires_at AS "expiresAt", r.name AS restaurant, COALESCE(split_part(u.email, '@', 1), 'Host') AS host
     FROM group_invites i JOIN group_orders g ON g.id = i.group_id
     JOIN restaurants r ON r.id = g.restaurant_id JOIN users u ON u.id = g.host_id
@@ -135,13 +145,15 @@ export async function viewInvite(db: SqlConnection, userId: string, inviteId: st
   const invite = await inviteFor(db, userId, inviteId)
   if (invite.expired) throw new CommerceError('INVITE_INACTIVE', 'This invitation has expired.', 410)
   const group = await findGroup(db, invite.groupId)
-  if (invite.response === 'accepted') return { id: inviteId, groupId: group.id, accepted: true as const }
+  const details = { id: inviteId, groupId: group.id, host: invite.host, restaurant: invite.restaurant,
+    expiresAt: invite.expiresAt.toISOString(), deliveryCity: invite.deliveryCity, deliveryAddress: invite.deliveryAddress }
+  if (invite.response === 'accepted') return { ...details, accepted: true }
   requireOpen(group)
   if (invite.response) throw new CommerceError('INVITE_INACTIVE', 'This invitation has already been answered.', 410)
-  return { id: inviteId, groupId: group.id, accepted: false as const, host: invite.host, restaurant: invite.restaurant, expiresAt: invite.expiresAt.toISOString() }
+  return { ...details, accepted: false }
 }
 
-export async function answerInvite(db: Database, userId: string, inviteId: string, accept: boolean) {
+export async function answerInvite(db: Database, userId: string, inviteId: string, accept: boolean, confirmedDeliveryCity?: string) {
   return db.transaction(async (tx) => {
     const first = await inviteFor(tx, userId, inviteId)
     const group = await findGroup(tx, first.groupId, true)
@@ -151,6 +163,10 @@ export async function answerInvite(db: Database, userId: string, inviteId: strin
     requireOpen(group)
     if (invite.response) throw new CommerceError('INVITE_INACTIVE', 'This invitation has already been answered.', 410)
     if (accept) {
+      const guest = await lockProfile(tx, userId)
+      if (guest.city !== group.delivery_city && confirmedDeliveryCity !== group.delivery_city) {
+        throw new CommerceError('GROUP_CITY_CONFIRMATION_REQUIRED', `This order will be delivered in ${group.delivery_city}. Confirm that city to join.`)
+      }
       const { rows: [size] } = await tx.query<{ count: number }>('SELECT count(*)::integer AS count FROM group_members WHERE group_id = $1', [group.id])
       if (size.count >= maxMembers) throw new CommerceError('GROUP_FULL', 'This group already has 10 members.')
     }
@@ -176,6 +192,7 @@ export async function viewGroup(db: Database, userId: string, groupId: string) {
     const { rows: [restaurant] } = await tx.query<{ name: string, city: string }>('SELECT name, city FROM restaurants WHERE id = $1', [group.restaurant_id])
     return {
       id: group.id, hostId: group.host_id, restaurant, closed: group.closed_at !== null,
+      deliveryCity: group.delivery_city, deliveryAddress: group.delivery_address.line,
       revision: group.revision, members, contributions, totalPaise: quote.totalPaise,
       etaMinutes: quote.etaMinutes, issues: quote.issues,
       order: order ? { id: order.id, status: order.status } : null,

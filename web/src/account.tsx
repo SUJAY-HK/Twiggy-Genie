@@ -7,14 +7,16 @@ import type { User } from './api.ts'
 export const dietLabels = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Non-vegetarian' }
 const cities = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const
 
-function fieldsProfile(data: FormData, previous?: UserProfile): UserProfile {
+function fieldsProfile(data: FormData, previous?: UserProfile) {
   const city = data.get('city') as UserProfile['city']
   const line = String(data.get('address') ?? '').trim()
-  const unchangedAddress = city === previous?.city && line === previous.address?.line
+  const unchangedAddress = line === previous?.address?.line
   return {
     city, diet: data.get('diet') as UserProfile['diet'], budget: Number(data.get('budget')),
     allergens: String(data.get('allergens') ?? '').split(',').map((value) => value.trim()).filter(Boolean),
-    address: line ? { line, coordinates: unchangedAddress ? previous?.address?.coordinates : undefined } : null,
+    address: unchangedAddress && city !== previous?.city ? undefined : {
+      line, coordinates: unchangedAddress ? previous?.address?.coordinates : undefined,
+    },
   }
 }
 
@@ -34,8 +36,8 @@ function ProfileFields({ profile }: { profile?: UserProfile }) {
     </div>
     <label>Default budget (₹)<input name="budget" type="number" min="0" step="0.01" required defaultValue={profile?.budget ?? 500} /></label>
     <label>Allergens<input name="allergens" placeholder="e.g. peanut, dairy" defaultValue={profile?.allergens.join(', ')} /></label>
-    <label>Delivery address <span className="optional">(optional)</span>
-      <input name="address" autoComplete="street-address" maxLength={300} defaultValue={profile?.address?.line ?? ''} placeholder="Street or neighbourhood" />
+    <label>Delivery address
+      <input name="address" autoComplete="street-address" required maxLength={300} defaultValue={profile?.address?.line ?? ''} placeholder="Flat or house number, street and PIN code" />
     </label>
   </>
 }
