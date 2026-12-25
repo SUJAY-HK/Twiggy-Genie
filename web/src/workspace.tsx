@@ -203,7 +203,7 @@ export function Workspace({ user, onUser, onLogout, themeToggle }: {
     <header className="site-header">
       <Brand />
       <div className="header-actions">
-        <GroupOrders key={user.id} userId={user.id} city={user.profile.city} />
+        <GroupOrders key={user.id} userId={user.id} city={user.profile.city} address={user.profile.address?.line} />
         <button className="profile-button" disabled={busy} onClick={() => setProfileOpen(true)}>{user.profile.city}<span className="city-chevron" aria-hidden="true" /></button>
         {themeToggle}
         <button className="quiet" disabled={busy} onClick={onLogout}>Sign out</button>

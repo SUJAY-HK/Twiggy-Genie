@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { Database, SqlConnection } from '../db/database.ts'
 import { hashPassword, verifyPassword } from './password.ts'
+import { sampleAddress } from './profile.ts'
 import type { ProfilePatch, UserProfile } from './profile.ts'
 
 export const sessionTtlSeconds = 7 * 24 * 60 * 60
@@ -144,7 +145,8 @@ export async function updateUserProfile(db: Database, userId: string, patch: Pro
   return db.transaction(async (tx) => {
     const current = await loadProfileForUpdate(tx, userId)
     if (!current) return null
-    const fallbackAddress = patch.city && patch.city !== current.city ? null : current.address
+    const city = patch.city ?? current.city
+    const fallbackAddress = (city === current.city ? current.address : null) ?? sampleAddress(city)
     const next = {
       ...current,
       ...patch,

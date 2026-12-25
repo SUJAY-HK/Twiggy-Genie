@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { openLocalDatabase } from '../src/db/database.ts'
 import { sendJson, startTestApp } from './http.ts'
 
 const profile = {
@@ -23,6 +25,10 @@ function readCookie(response: Response): string {
 test('browser accounts sign up, log in, and can only update their own profile', async (t) => {
   const { db, url } = await startTestApp(t)
   assert.equal((await fetch(`${url}/profile`)).status, 401)
+  for (const address of [undefined, null, { line: '   ' }]) {
+    const missing = await sendJson(`${url}/auth/signup`, 'POST', { email: 'missing@example.test', password, profile: { ...profile, address } })
+    assert.equal(missing.status, 400)
+  }
 
   const signup = await sendJson(`${url}/auth/signup`, 'POST', { email: 'Diner@example.com', password, profile })
   assert.equal(signup.status, 201)
@@ -66,7 +72,7 @@ test('browser accounts sign up, log in, and can only update their own profile', 
   }, { Cookie: loginCookie })
   assert.equal(patch.status, 200)
   assert.deepEqual((await patch.json()).user.profile, {
-    diet: 'jain', city: 'Pune', budget: 275.5, allergens: ['peanut'], address: null,
+    diet: 'jain', city: 'Pune', budget: 275.5, allergens: ['peanut'], address: { line: 'Sample address — Pune city centre' },
   })
   const untouched = await fetch(`${url}/profile`, { headers: { Cookie: otherCookie } })
   assert.deepEqual((await untouched.json()).user, other)
@@ -77,6 +83,34 @@ test('browser accounts sign up, log in, and can only update their own profile', 
   const logout = await fetch(`${url}/auth/logout`, { method: 'POST', headers: { Cookie: loginCookie } })
   assert.equal(logout.status, 204)
   assert.equal((await fetch(`${url}/profile`, { headers: { Cookie: loginCookie } })).status, 401)
+})
+
+test('the address migration fills missing registered-user addresses and keeps saved addresses', async (t) => {
+  const db = await openLocalDatabase('memory://')
+  t.after(() => db.close())
+  const dir = new URL('../migrations/', import.meta.url)
+  for (const file of (await readdir(dir)).filter((name) => /^00[1-6]_/.test(name)).sort()) {
+    await db.exec(await readFile(new URL(file, dir), 'utf8'))
+  }
+  await db.exec(`
+    INSERT INTO users (id, email, password_hash, city, diet, allergens, budget_paise, address) VALUES
+      ('a0000000-0000-4000-8000-000000000001', 'missing@example.test', 'test', 'Pune', 'veg', '{}', 50000, NULL),
+      ('a0000000-0000-4000-8000-000000000002', 'saved@example.test', 'test', 'Mumbai', 'veg', '{}', 50000, '{"line":"Saved test address"}'),
+      ('a0000000-0000-4000-8000-000000000003', NULL, NULL, 'Mumbai', 'veg', '{}', 50000, NULL);
+    INSERT INTO restaurants (id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
+    VALUES ('R1', 'Legacy Group Cafe', 'Pune', 'Indian', '', 18.52, 73.85, 4, '10:00-23:00', true, 1);
+    INSERT INTO group_orders (id, host_id, restaurant_id)
+    VALUES ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', 'R1');
+  `)
+  await db.exec(await readFile(new URL('007_group_delivery_address.sql', dir), 'utf8'))
+  const { rows } = await db.query('SELECT email, address FROM users ORDER BY id')
+  assert.deepEqual(rows, [
+    { email: 'missing@example.test', address: { line: 'Sample address — Pune city centre' } },
+    { email: 'saved@example.test', address: { line: 'Saved test address' } },
+    { email: null, address: null },
+  ])
+  const { rows: [group] } = await db.query('SELECT delivery_city, delivery_address FROM group_orders')
+  assert.deepEqual(group, { delivery_city: 'Pune', delivery_address: { line: 'Sample address — Pune city centre' } })
 })
 
 test('the grader token endpoint creates fresh users and rejects expired or misused credentials', async (t) => {

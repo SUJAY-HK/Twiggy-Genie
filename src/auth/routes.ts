@@ -47,7 +47,7 @@ export function createAuthRouter(db: Database) {
 
   router.post('/auth/signup', accountLimit, async (request, response) => {
     const { email, password, profile } = signupSchema.parse(request.body)
-    const account = await register(db, email, password, { ...profile, address: profile.address ?? null })
+    const account = await register(db, email, password, profile)
     if (!account) throw new HttpError(409, 'EMAIL_IN_USE', 'An account already uses that email.')
     response.cookie(sessionCookie, account.session, sessionCookieOptions)
     response.status(201).json({ user: account.user })

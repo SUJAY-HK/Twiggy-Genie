@@ -53,7 +53,7 @@ const profileFields = {
 export const evalProfileSchema = z.strictObject(profileFields)
 export const signupProfileSchema = z.strictObject({
   ...profileFields,
-  address: addressSchema.nullable().optional(),
+  address: addressSchema,
 })
 export const profilePatchSchema = signupProfileSchema.partial().refine(
   (value) => Object.keys(value).length > 0,
@@ -65,3 +65,7 @@ export type UserProfile = z.infer<typeof evalProfileSchema> & {
 }
 
 export type ProfilePatch = z.infer<typeof profilePatchSchema>
+
+export function sampleAddress(city: UserProfile['city']) {
+  return { line: `Sample address — ${city} city centre` }
+}

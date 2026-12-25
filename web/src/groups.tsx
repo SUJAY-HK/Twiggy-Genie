@@ -8,7 +8,7 @@ type Dashboard = Awaited<ReturnType<typeof groupDashboard>>
 type Group = Awaited<ReturnType<typeof viewGroup>>
 type Menu = Awaited<ReturnType<typeof groupMenu>>
 type LinkedInvite = Awaited<ReturnType<typeof viewInvite>>
-type Invite = Pick<Dashboard['invites'][number], 'id' | 'host' | 'restaurant' | 'expiresAt'>
+type Invite = Dashboard['invites'][number]
 type Restaurant = { id: string, name: string }
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 })
@@ -21,11 +21,12 @@ function inviteUrl(id: string) {
   return url.href
 }
 
-export function GroupOrders({ userId, city }: { userId: string, city: string }) {
+export function GroupOrders({ userId, city, address }: { userId: string, city: string, address?: string }) {
   const linkedId = new URLSearchParams(window.location.search).get('groupInvite')
   const [open, setOpen] = useState(Boolean(linkedId))
   const [dashboard, setDashboard] = useState<Dashboard>({ groups: [], invites: [] })
   const [linkedInvite, setLinkedInvite] = useState<Invite | null>(null)
+  const [confirmingInvite, setConfirmingInvite] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null)
   const [creating, setCreating] = useState(false)
@@ -81,14 +82,16 @@ export function GroupOrders({ userId, city }: { userId: string, city: string }) 
     setOpen(false)
     setSelected(null)
     setCreating(false)
+    setConfirmingInvite(null)
     setError('')
   }
 
-  async function respond(invite: Invite, accept: boolean) {
+  async function respond(invite: Invite, accept: boolean, confirmedDeliveryCity?: string) {
     setBusy(true)
     setError('')
     try {
-      const result = await api<{ groupId: string }>(`/groups/invites/${invite.id}`, jsonBody('POST', { accept }))
+      const result = await api<{ groupId: string }>(`/groups/invites/${invite.id}`, jsonBody('POST', { accept, confirmedDeliveryCity }))
+      setConfirmingInvite(null)
       if (invite.id === linkedId) clearLink()
       setDashboard(await api<Dashboard>('/groups'))
       if (accept) setSelected(result.groupId)
@@ -132,16 +135,32 @@ export function GroupOrders({ userId, city }: { userId: string, city: string }) 
         <section aria-labelledby="group-invitations">
           <h3 id="group-invitations">Invitations</h3>
           {!invites.length && <p className="group-note">No pending invitations.</p>}
-          {invites.map((invite) => <article className="group-row" key={invite.id}>
-            <div><strong>{invite.restaurant}</strong><p className="group-note">From {invite.host} · Expires at {new Date(invite.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p></div>
-            <div className="group-actions"><button className="secondary" type="button" disabled={busy} onClick={() => void respond(invite, true)}>Join</button>
-              <button className="quiet" type="button" disabled={busy} onClick={() => void respond(invite, false)}>Decline</button></div>
+          {invites.map((invite) => <article className="group-invite-card" key={invite.id}>
+            <div className="group-row">
+              <div><strong>{invite.restaurant}</strong><p className="group-note">From {invite.host} · Expires at {new Date(invite.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
+                <p className="group-note group-address">Delivering to {invite.deliveryAddress}, {invite.deliveryCity}</p></div>
+              {confirmingInvite !== invite.id && <div className="group-actions">
+                <button className="secondary" type="button" disabled={busy} onClick={() => {
+                  if (invite.deliveryCity === city) void respond(invite, true)
+                  else setConfirmingInvite(invite.id)
+                }}>Join</button>
+                <button className="quiet" type="button" disabled={busy} onClick={() => void respond(invite, false)}>Decline</button>
+              </div>}
+            </div>
+            {confirmingInvite === invite.id && <div className="group-city-warning">
+              <p role="alert">Your profile city is {city}. This order will be delivered to the host in {invite.deliveryCity}. Do you still want to join?</p>
+              <div className="group-actions">
+                <button className="primary" type="button" disabled={busy} onClick={() => void respond(invite, true, invite.deliveryCity)}>Join anyway</button>
+                <button className="quiet" type="button" disabled={busy} onClick={() => setConfirmingInvite(null)}>Go back</button>
+              </div>
+            </div>}
           </article>)}
         </section>
         <section aria-labelledby="your-groups-title">
           <div className="group-row group-section-head"><h3 id="your-groups-title">Your groups</h3>
             <button type="button" className="secondary" onClick={() => setCreating(!creating)}>{creating ? 'Back' : 'Start a group'}</button></div>
           {creating && <form onSubmit={create}>
+            <p className="group-note group-address">Invited friends and group members can see the group’s delivery address{address ? ` (${address}, ${city})` : ''}.</p>
             <label>Restaurant in {city}<select name="restaurant" required defaultValue="" disabled={!restaurants?.length || busy}>
               <option value="" disabled>{restaurants ? 'Choose a restaurant' : 'Loading restaurants…'}</option>
               {restaurants?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -260,7 +279,8 @@ function GroupCart({ id, userId }: { id: string, userId: string }) {
   return <div className="group-sections">
     <section>
       <h3>{group.restaurant.name}</h3>
-      <p className="group-note">{group.restaurant.city} · {group.members.length} {group.members.length === 1 ? 'person' : 'people'} · Delivery to the host</p>
+      <p className="group-note">{group.members.length} {group.members.length === 1 ? 'person' : 'people'}</p>
+      <p className="group-note group-address">Delivering to {group.deliveryAddress}, {group.deliveryCity}</p>
       {group.order && <p className="group-order-status" role="status">Order {group.order.status.toLowerCase().replaceAll('_', ' ')}</p>}
       {group.closed && !group.order && <p className="group-note">This group was closed by the host.</p>}
     </section>

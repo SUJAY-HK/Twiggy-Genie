@@ -10,7 +10,7 @@ import { answerInvite, closeGroup, createGroup, groupDashboard, groupMenu, invit
 const uuid = z.uuid()
 const start = z.strictObject({ restaurantId: restaurantIdSchema })
 const invite = z.strictObject({ email: z.string().trim().max(254).toLowerCase().pipe(z.email()) })
-const responseInput = z.strictObject({ accept: z.boolean() })
+const responseInput = z.strictObject({ accept: z.boolean(), confirmedDeliveryCity: z.string().min(1).max(80).optional() })
 const item = z.strictObject({ dishId: dishIdSchema, quantity: z.int().min(0).max(99), memberId: uuid.optional() })
 
 export function createGroupsRouter(db: Database) {
@@ -36,8 +36,8 @@ export function createGroupsRouter(db: Database) {
     response.json(await viewInvite(db, response.locals.userId, uuid.parse(request.params.id)))
   })
   router.post('/groups/invites/:id', writeLimit, async (request, response) => {
-    const { accept } = responseInput.parse(request.body)
-    response.json(await answerInvite(db, response.locals.userId, uuid.parse(request.params.id), accept))
+    const { accept, confirmedDeliveryCity } = responseInput.parse(request.body)
+    response.json(await answerInvite(db, response.locals.userId, uuid.parse(request.params.id), accept, confirmedDeliveryCity))
   })
   router.get('/groups/:id', async (request, response) => {
     response.json(await viewGroup(db, response.locals.userId, uuid.parse(request.params.id)))

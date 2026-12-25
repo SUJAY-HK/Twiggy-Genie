@@ -168,6 +168,9 @@ input, select { width: 100%; min-width: 0; padding: 10px 11px; border-radius: 9p
 .group-sections section { border-top: 1px solid var(--line); padding-top: 12px; }
 .group-sections h3 { margin: 0 0 5px; }
 .group-note { color: var(--muted); font-size: .86rem; margin: 4px 0; }
+.group-address { overflow-wrap: anywhere; }
+.group-invite-card + .group-invite-card { border-top: 1px solid var(--line); }
+.group-city-warning { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 6px; background: var(--warm); }
 .group-back { margin-bottom: 8px; padding-left: 0; }
 .group-row, .group-actions, .group-share { display: flex; align-items: center; gap: 8px; }
 .group-row { justify-content: space-between; padding: 6px 0; min-width: 0; }

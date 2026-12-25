@@ -66,7 +66,7 @@ The simulator derives status from persisted time. Orders start at `PLACED` and p
 
 ## Group orders
 
-The dashboard polls for pending invitations and refreshes the open shared cart. Invites are tied to a registered recipient and expire after ten minutes using the database clock. An accepted invite creates a membership. Members can change their own contributions. The host can remove contributions and controls checkout. Shared carts use one restaurant and deliver to the host. The group menu and checkout apply the strictest diet and the combined allergens across current profiles.
+The dashboard polls for pending invitations and refreshes the open shared cart. Invites are tied to a registered recipient and expire after ten minutes using the database clock. An accepted invite creates a membership. The server requires the confirmed delivery city when the recipient’s profile city differs. The host’s saved delivery address is fixed for the group and shown to invited recipients and members. Members can change their own contributions. The host can remove contributions and controls checkout. The group menu and checkout apply the strictest diet and combined allergens across current profiles.
 
 Group mutations lock the group row. Item and membership changes advance its revision. The host uses the same five-minute commerce confirmation as personal checkout, scoped to the group and its exact quote. Consuming the confirmation, creating the order, and closing the group happen in one transaction. Members see the simulated order status from the dashboard. Personal carts are stored separately.
 
